@@ -1,0 +1,8 @@
+.git
+build/
+**/__pycache__/
+config.toml
+reports*.jsonl
+flights.jsonl
+tests/
+README.md

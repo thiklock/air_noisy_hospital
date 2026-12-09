@@ -1,0 +1,83 @@
+"""Live ADS-B sources and a synthetic demo source. stdlib only."""
+from __future__ import annotations
+
+import json
+import math
+import urllib.request
+
+from .geo import FT, KT, Aircraft
+
+UA = "flightnoise/0.1"
+NM = 1852.0
+
+
+def _get_json(url: str, timeout: float = 10.0) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def parse_readsb(payload: dict) -> list[Aircraft]:
+    """Parse readsb-style v2 JSON (adsb.lol, airplanes.live, adsb.fi share this shape)."""
+    out = []
+    for a in payload.get("ac") or payload.get("aircraft") or []:
+        if a.get("lat") is None or a.get("lon") is None:
+            continue
+        alt = a.get("alt_geom", a.get("alt_baro"))
+        on_ground = alt == "ground"
+        alt_m = 0.0 if on_ground or alt is None else float(alt) * FT
+        rate = a.get("geom_rate", a.get("baro_rate", 0)) or 0
+        out.append(Aircraft(
+            icao=a.get("hex", ""),
+            callsign=(a.get("flight") or "").strip(),
+            lat=float(a["lat"]), lon=float(a["lon"]),
+            alt_m=alt_m,
+            speed_ms=float(a.get("gs") or 0) * KT,
+            track_deg=float(a.get("track") or 0),
+            vrate_ms=float(rate) * FT / 60.0,
+            category=a.get("category", "") or "",
+            type_code=a.get("t", "") or "",
+            on_ground=on_ground,
+        ))
+    return out
+
+
+def fetch_adsblol(lat: float, lon: float, radius_km: float) -> list[Aircraft]:
+    nm = min(250, max(1, math.ceil(radius_km * 1000 / NM)))
+    return parse_readsb(_get_json(f"https://api.adsb.lol/v2/point/{lat:.4f}/{lon:.4f}/{nm}"))
+
+
+def fetch_airplaneslive(lat: float, lon: float, radius_km: float) -> list[Aircraft]:
+    nm = min(250, max(1, math.ceil(radius_km * 1000 / NM)))
+    return parse_readsb(_get_json(f"https://api.airplanes.live/v2/point/{lat:.4f}/{lon:.4f}/{nm}"))
+
+
+def fetch_adsbfi(lat: float, lon: float, radius_km: float) -> list[Aircraft]:
+    nm = min(250, max(1, math.ceil(radius_km * 1000 / NM)))
+    return parse_readsb(_get_json(f"https://opendata.adsb.fi/api/v2/lat/{lat:.4f}/lon/{lon:.4f}/dist/{nm}"))
+
+
+SOURCES = {"adsbfi": fetch_adsbfi, "adsblol": fetch_adsblol, "airplaneslive": fetch_airplaneslive}
+
+
+def demo(lat: float, lon: float, radius_km: float = 0, t: float = 0.0) -> list[Aircraft]:
+    """Synthetic traffic near (lat, lon) so the pipeline can be exercised offline."""
+    m_deg = 111_320.0
+    def at(dx_m: float, dy_m: float):
+        return lat + dy_m / m_deg, lon + dx_m / (m_deg * math.cos(math.radians(lat)))
+    specs = [
+        # icao, call, type, cat, dx, dy, alt_ft, kt, track, vrate_fpm
+        ("DEMO01", "TAM3040", "A320", "A3", -9000, -300, 2400, 150, 90, -700),   # low approach, passes close
+        ("DEMO02", "GLO1234", "B738", "A3", 6000, 8000, 11000, 400, 200, 0),     # high cruise, offset
+        ("DEMO03", "N123HX", "R44", "A7", 800, -4000, 700, 80, 0, 0),            # helicopter low
+        ("DEMO04", "UAE773", "B77W", "A5", 0, 15000, 5200, 230, 180, -900),      # heavy inbound over home
+    ]
+    out = []
+    for icao, call, typ, cat, dx, dy, alt_ft, kt, trk, vr in specs:
+        th = math.radians(trk)
+        sp = kt * KT
+        x, y = dx + sp * math.sin(th) * t, dy + sp * math.cos(th) * t
+        la, lo = at(x, y)
+        out.append(Aircraft(icao, call, la, lo, max(0, alt_ft * FT + vr * FT / 60 * t), sp, trk,
+                            vr * FT / 60, cat, typ))
+    return out

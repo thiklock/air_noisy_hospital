@@ -1,0 +1,27 @@
+# Copy to config.toml (kept local) and fill in your own coordinates.
+# Get lat/lon by right-clicking your building in any map app.
+[home]
+lat = 0.0
+lon = 0.0
+alt_m = 0.0          # ground elevation above sea level, metres
+
+[source]
+name = "adsbfi"      # or "adsblol", "airplaneslive"
+radius_km = 25
+
+[alert]
+horizon_s = 600
+noticeable_dba = 55.0
+loud_dba = 70.0
+min_alt_m = 30
+notify = true        # desktop notification via notify-send in watch mode
+poll_s = 15
+
+[log]
+path = "flights.jsonl"
+
+[levels]             # optional per-class dBA @ 300 m overrides
+# heavy = 104
+
+[ui]
+map = true            # real map tiles in the dashboard; false = plain radar, nothing leaves your machine

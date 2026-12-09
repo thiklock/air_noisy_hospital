@@ -1,0 +1,327 @@
+"""CLI: python -m flightnoise [check|watch] [--demo] [--config PATH]"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+import subprocess
+import sys
+import time
+import tomllib
+from datetime import datetime
+from pathlib import Path
+
+from . import sources
+from .geo import Pass, predict_pass, to_enu
+from .airlines import airline_for
+from .noise import classify, level_dba, severity
+
+DEFAULTS = {
+    "home": {"lat": None, "lon": None, "alt_m": 0.0},
+    "source": {"name": "adsbfi", "radius_km": 25},
+    "alert": {
+        "horizon_s": 600,          # only consider passes within the next N seconds
+        "noticeable_dba": 55.0,    # outdoor level thresholds
+        "loud_dba": 70.0,
+        "min_alt_m": 30,
+        "audible_dba": 50.0,       # outdoor level now at which you can hear it ("in contact")           # ignore things on the ground
+        "notify": True,
+        "poll_s": 15,
+    },
+    "log": {"path": "flights.jsonl"},
+    "ui": {"map": True},          # draw real map tiles under the radar (tile servers see the area you view)
+    "levels": {},                  # per-class dBA@300m overrides, e.g. heavy = 104
+}
+
+
+def load_config(path: Path | None) -> dict:
+    cfg = {k: dict(v) for k, v in DEFAULTS.items()}
+    if path and path.exists():
+        with path.open("rb") as f:
+            user = tomllib.load(f)
+        for k, v in user.items():
+            cfg.setdefault(k, {}).update(v)
+    return cfg
+
+
+def analyse(aircraft, cfg) -> list[tuple[Pass, float, str]]:
+    h, a = cfg["home"], cfg["alert"]
+    rows = []
+    for ac in aircraft:
+        if ac.on_ground or ac.alt_m < a["min_alt_m"]:
+            continue
+        p = predict_pass(ac, h["lat"], h["lon"], h["alt_m"], a["horizon_s"])
+        if p.cpa_m > cfg["source"]["radius_km"] * 1000:
+            continue
+        lvl = level_dba(ac, p.cpa_m, cfg["levels"])
+        sev = severity(lvl, 0, (a["noticeable_dba"], a["loud_dba"]))
+        p.now_dba = level_dba(ac, p.dist_now_m, cfg["levels"])
+        p.hearing = p.now_dba >= a["audible_dba"]
+        p.x, p.y = to_enu(ac.lat, ac.lon, h["lat"], h["lon"])
+        th = math.radians(ac.track_deg)
+        p.cx = p.x + ac.speed_ms * math.sin(th) * p.t_cpa_s
+        p.cy = p.y + ac.speed_ms * math.cos(th) * p.t_cpa_s
+        rows.append((p, lvl, sev))
+    rows.sort(key=lambda r: r[0].cpa_m)  # closest pass first
+    return rows
+
+
+COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+
+
+def fmt_table(rows) -> str:
+    if not rows:
+        return "No aircraft on a pass within range."
+    head = f"{'flight':<9}{'airline':<22}{'type':<6}{'class':<11}{'from':<5}{'now km':>7}{'CPA m':>8}{'in s':>6}{'AGL m':>7}{'dBA':>6}  level"
+    lines = [head, "-" * len(head)]
+    for p, lvl, sev in rows:
+        ac = p.ac
+        brg = COMPASS[round(p.bearing_now / 45) % 8]
+        mark = "\033[1;5;31m>> HEARING NOW\033[0m " if p.hearing else {"loud": "!!", "noticeable": "! ", "quiet": "  "}[sev]
+        lines.append(
+            f"{(ac.callsign or ac.icao):<9}{airline_for(ac.callsign)[:21]:<22}{ac.type_code:<6}{classify(ac):<11}{brg:<5}"
+            f"{p.dist_now_m/1000:>7.1f}{p.cpa_m:>8.0f}{p.t_cpa_s:>6.0f}{p.alt_agl_cpa_m:>7.0f}{lvl:>6.0f}  {mark}{sev}"
+        )
+    return "\n".join(lines)
+
+
+def build_report(cfg, demo: bool, t0: float, note: str = "") -> dict:
+    """A user report 'this one was noisy', attaching the aircraft nearest to home right now."""
+    rows = analyse(fetch(cfg, demo, t0), cfg)
+    nearest = min(rows, key=lambda r: r[0].dist_now_m, default=None)
+    rec = {"ts": datetime.now().isoformat(timespec="seconds"), "noisy": True, "source": "user",
+           "note": note, "aircraft": None}
+    if nearest:
+        p, lvl, sev = nearest
+        rec["aircraft"] = {
+            "icao": p.ac.icao, "flight": p.ac.callsign, "airline": airline_for(p.ac.callsign),
+            "type": p.ac.type_code, "dist_now_m": round(p.dist_now_m), "alt_m": round(p.ac.alt_m),
+            "est_now_dba": round(p.now_dba, 1), "est_cpa_dba": round(lvl, 1),
+        }
+    return rec
+
+
+def mark_noisy(cfg, demo: bool, t0: float, note: str = "") -> dict:
+    rec = build_report(cfg, demo, t0, note)
+    path = Path("reports.demo.jsonl" if demo else "reports.jsonl")
+    with path.open("a") as f:
+        f.write(json.dumps(rec) + "\n")
+    return rec
+
+
+def notify(title: str, body: str) -> None:
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-u", "critical", title, body], check=False)
+
+
+def log_event(path: Path, p: Pass, lvl: float, sev: str) -> None:
+    rec = {
+        "ts": datetime.now().isoformat(timespec="seconds"),
+        "icao": p.ac.icao, "flight": p.ac.callsign, "airline": airline_for(p.ac.callsign), "type": p.ac.type_code,
+        "class": classify(p.ac), "cpa_m": round(p.cpa_m), "t_cpa_s": round(p.t_cpa_s),
+        "agl_m": round(p.alt_agl_cpa_m), "dba": round(lvl, 1), "severity": sev,
+    }
+    with path.open("a") as f:
+        f.write(json.dumps(rec) + "\n")
+
+
+def fetch(cfg, demo: bool, t0: float):
+    h = cfg["home"]
+    if demo:
+        return sources.demo(h["lat"], h["lon"], t=time.time() - t0)
+    return sources.SOURCES[cfg["source"]["name"]](h["lat"], h["lon"], cfg["source"]["radius_km"])
+
+
+def rows_json(rows) -> list[dict]:
+    return [{
+        "flight": p.ac.callsign or p.ac.icao, "airline": airline_for(p.ac.callsign),
+        "icao": p.ac.icao, "type": p.ac.type_code, "class": classify(p.ac),
+        "from": COMPASS[round(p.bearing_now / 45) % 8], "now_km": round(p.dist_now_m / 1000, 1),
+        "cpa_m": round(p.cpa_m), "in_s": round(p.t_cpa_s), "agl_m": round(p.alt_agl_cpa_m),
+        "dba": round(lvl), "now_dba": round(p.now_dba), "track": round(p.ac.track_deg),
+        "x": round(p.x), "y": round(p.y), "cx": round(p.cx), "cy": round(p.cy), "hearing": p.hearing, "severity": sev,
+    } for p, lvl, sev in rows]
+
+
+PAGE = """<!doctype html><meta charset=utf-8><title>Flight noise</title>
+<style>body{font:15px system-ui;margin:2rem;max-width:900px}table{border-collapse:collapse;width:100%}
+td,th{padding:.4rem .6rem;text-align:right;border-bottom:1px solid #8884}td:first-child,th:first-child{text-align:left}
+tr{cursor:pointer}tr.sel td{outline:2px solid #3b82f6;outline-offset:-2px}
+.loud{background:#e5484d33}.noticeable{background:#f5a62333}#t{color:#888}
+@keyframes b{50%{background:#fff;color:#000}}@keyframes bs{50%{opacity:.25}}
+tr.hearing{background:#e5484d;color:#fff;animation:b .8s step-end infinite}
+#ban{display:none;padding:.8rem;margin:1rem 0;font-weight:700;font-size:1.2rem;color:#fff;background:#d00;animation:b .8s step-end infinite}
+#map{display:flex;gap:1rem;margin-top:1.5rem;flex-wrap:wrap;align-items:flex-start}
+svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s step-end infinite}
+#card{min-width:220px;font-size:14px}#card img{width:240px;border-radius:8px;display:block;margin-top:.5rem}</style>
+<h2>Flights near home <small id=t></small></h2><div id=ban></div><table id=tb></table>
+<button id=mk style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔊 Mark nearest plane as noisy</button> <span id=mm></span>
+<h3>Where it is relative to you</h3>
+<div id=map><svg id=sv width=560 height=560 viewBox="0 0 560 560"><g id=tl></g><g id=dy></g></svg><div id=card>Click a flight.</div></div>
+<footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
+<details id=law><summary>Footnote: aircraft noise legislation and where to complain (Brazil)</summary>
+<p><small>Not legal advice. Summary of public sources; check the official texts before filing.</small></p>
+<b>Legislation</b>
+<ul>
+<li><b>Código Brasileiro de Aeronáutica</b> (<a target=_blank href="https://planalto.gov.br/ccivil_03/LEIS/L7565.htm">Lei 7.565/1986</a>): base aviation law. Aviation is federal, so the city cannot regulate flights, only land use around the airport.</li>
+<li><b>RBAC 161 (ANAC)</b>: every public airport needs a registered Noise Zoning Plan (PZR) with 75 and 65 dB contours. Latest found: <a target=_blank href="https://pergamum.anac.gov.br/pergamum/vinculos/RBAC161EMD03.pdf">Emenda 03 (2021)</a>; a <a target=_blank href="https://www.gov.br/anac/pt-br/acesso-a-informacao/participacao-social/consultas-publicas/consultas/2023/07/emenda-rbac-161.pdf">2023 draft amendment</a> exists (status unconfirmed).</li>
+<li><b>RBAC 36 (ANAC)</b>: noise limits for the aircraft themselves, <a target=_blank href="https://www.anac.gov.br/assuntos/legislacao/legislacao-1/rbha-e-rbac/rbac/rbac-36/@@display-file/anexo_norma/RBAC36EMD31%20-%20Portugues.pdf">Emenda 31</a>.</li>
+<li><b>CONAMA Res. 001/1990</b> and <b>Portaria 1.141/GM5/1987</b>: older noise references (content not confirmed).</li>
+</ul>
+<b>Who to complain to</b>
+<ul>
+<li><b>Airport operator</b> (Floripa Airport): must handle every noise complaint; airports above 7,000 movements/year keep a noise management commission (CGRA) with residents. <a target=_blank href="https://floripa-airport.com/assets/zurich-floripa-ptbr/media/content-page/blocks/files/FLN_Apresenta%C3%A7%C3%A3o%20CGRA%2028-11-2023.pdf">FLN CGRA presentation (2023)</a>.</li>
+<li><b>ANAC</b>: complaint via its ombudsman on the Fala.BR platform. See ANAC's <a target=_blank href="https://www.gov.br/anac/pt-br/assuntos/regulados/aerodromos/ruido-aeronautico/arquivos/manual_5715255_caderno_de_boas_praticas_ruido_aeronautico_v3.pdf">aircraft noise good-practices guide</a>.</li>
+<li><b>DECEA</b>: sets the flight routes, relevant if the issue is where planes fly over you.</li>
+</ul>
+<p>Tip: include date, time, flight number, airline and estimated dBA. Use the "Mark nearest plane as noisy" button above to build that record.</p>
+</details></footer>
+<script>
+const HOME=__HOME__;
+let R=[],sel=null,photo={},lastT=null;
+const PL='M0,-12L3,-2L12,3L12,6L3,4L2,10L5,12L5,14L0,13L-5,14L-5,12L-2,10L-3,4L-12,6L-12,3L-3,-2Z';
+const col=o=>o.hearing?'#ff3b3b':o.severity=='loud'?'#ff8a3b':o.severity=='noticeable'?'#f5c23b':'#7dd3fc';
+function draw(){
+ const C=280,S=C-30;let m=3000;
+ R.forEach(o=>{m=Math.max(m,Math.hypot(o.x,o.y),Math.hypot(o.cx,o.cy))});
+ m=Math.ceil(m*1.1/1000)*1000;const s=S/m;
+ let h='',th='';
+ if(HOME.map){const la=HOME.lat*Math.PI/180,z=Math.max(8,Math.min(17,Math.round(Math.log2(156543.03*Math.cos(la)*s)))),n=2**z,
+  k=156543.03*Math.cos(la)/n*s,px=(HOME.lon+180)/360*256*n,py=(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*256*n,rr=C/k;
+  th+=`<g style="filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.9)">`;
+  for(let tx=Math.floor((px-rr)/256);tx<=Math.floor((px+rr)/256);tx++)for(let ty=Math.floor((py-rr)/256);ty<=Math.floor((py+rr)/256);ty++){
+   if(ty<0||ty>=n)continue;
+   th+=`<image href="https://tile.openstreetmap.org/${z}/${((tx%n)+n)%n}/${ty}.png" x=${C+(tx*256-px)*k} y=${C+(ty*256-py)*k} width=${256*k+.5} height=${256*k+.5} />`}
+  th+=`</g><text x=552 y=554 text-anchor=end fill=#94a3b8 font-size=9>© OpenStreetMap contributors</text>`}
+ if(th!==lastT){tl.innerHTML=th;lastT=th}
+ for(let i=1;i<=3;i++){const r=S*i/3;h+=`<circle cx=${C} cy=${C} r=${r} fill=none stroke=#334155 stroke-dasharray="3 4"/><text x=${C+4} y=${C-r+12} fill=#64748b font-size=11>${(m*i/3000).toFixed(1)} km</text>`}
+ h+=`<line x1=${C} y1=20 x2=${C} y2=540 stroke=#1e293b /><line x1=20 y1=${C} x2=540 y2=${C} stroke=#1e293b />`;
+ h+=`<text x=${C-4} y=16 fill=#94a3b8 font-size=12>N</text>`;
+ R.forEach(o=>{
+  const x=C+o.x*s,y=C-o.y*s,cx=C+o.cx*s,cy=C-o.cy*s,c=col(o),on=sel==o.icao;
+  h+=`<line x1=${x} y1=${y} x2=${cx} y2=${cy} stroke=${c} stroke-width=${on?2.5:1.2} stroke-dasharray="6 4" opacity=${on?1:.6} />`;
+  h+=`<circle cx=${cx} cy=${cy} r=3 fill=${c} />`;
+  h+=`<g class="${o.hearing?'hb':''}" transform="translate(${x},${y}) rotate(${o.track}) scale(${on?1.5:1})"><path d="${PL}" fill=${c} stroke=#0b1220 /></g>`;
+  h+=`<text x=${x+14} y=${y-8} fill=#e2e8f0 font-size=12 font-weight=${on?700:400}>${o.flight} · ${o.airline}</text>`;
+ });
+ h+=`<g transform="translate(${C},${C})"><rect x=-11 y=-11 width=22 height=22 rx=4 fill=#fff stroke=#7f1d1d stroke-width=1.5 /><path d="M-2.5,-8 h5 v5.5 h5.5 v5 h-5.5 v5.5 h-5 v-5.5 h-5.5 v-5 h5.5Z" fill=#dc2626 /><text y=26 text-anchor=middle fill=#fca5a5 font-size=12 font-weight=700>HOSPITAL</text></g>`;
+ dy.innerHTML=h;
+ const o=R.find(o=>o.icao==sel);
+ card.innerHTML=o?`<b>${o.flight}</b> — ${o.airline}<br>${o.type} · ${o.class}<br>${o.now_km} km away, from ${o.from}<br>Closest: ${o.cpa_m} m in ${o.in_s}s<br>Estimated ${o.dba} dBA<div id=ph></div>`:'Click a flight.';
+ if(o){if(photo[o.icao]===undefined){photo[o.icao]=null;fetch('https://api.planespotters.net/pub/photos/hex/'+o.icao).then(r=>r.json()).then(d=>{photo[o.icao]=d.photos&&d.photos[0]?d.photos[0].thumbnail_large.src:'';draw()}).catch(()=>{photo[o.icao]=''})}
+  if(photo[o.icao])ph.innerHTML='<img src="'+photo[o.icao]+'" alt="aircraft photo"><small>Photo: planespotters.net</small>'}
+}
+async function go(){const r=await (await fetch('/api')).json();if(!Array.isArray(r))return;R=r;
+ if(!R.find(o=>o.icao==sel))sel=R.length?R[0].icao:null;
+ const h=R.filter(o=>o.hearing);
+ ban.style.display=h.length?'block':'none';ban.textContent=h.length?'HEARING NOW: '+h.map(o=>o.airline+' '+o.flight+' ('+o.now_dba+' dBA)').join(', '):'';
+ const c=['flight','airline','type','class','from','now_km','cpa_m','in_s','agl_m','dba','severity'];
+ tb.innerHTML='<tr>'+c.map(x=>'<th>'+x+'</th>').join('')+'<th>map</th></tr>'+
+ (R.length?R.map(o=>'<tr data-i="'+o.icao+'" class="'+(o.hearing?'hearing':o.severity)+(o.icao==sel?' sel':'')+'">'+c.map(x=>'<td>'+o[x]+'</td>').join('')+'<td><a target=_blank href="https://globe.adsb.fi/?icao='+o.icao+'">route</a></td></tr>').join(''):'<tr><td colspan=12>No aircraft on a pass.</td></tr>');
+ t.textContent=new Date().toLocaleTimeString();draw()}
+mk.onclick=async()=>{const r=await (await fetch('/mark',{method:'POST',headers:{'X-Mark':'1'}})).json();mm.textContent=r.aircraft?'Saved: '+r.aircraft.airline+' '+r.aircraft.flight+' ('+r.aircraft.dist_now_m+' m away)':(r.error?'Error: '+r.error:'Saved (no aircraft nearby)')};
+tb.onclick=e=>{const r=e.target.closest('tr[data-i]');if(r&&e.target.tagName!='A'){sel=r.dataset.i;go()}};
+go();setInterval(go,5000)
+</script>
+"""
+
+
+def serve(cfg, demo: bool, port: int, host: str = "127.0.0.1") -> int:
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    t0 = time.time()
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/api":
+                try:
+                    body, ctype = json.dumps(rows_json(analyse(fetch(cfg, demo, t0), cfg))).encode(), "application/json"
+                except Exception as e:
+                    body, ctype = json.dumps({"error": str(e)}).encode(), "application/json"
+            else:
+                body, ctype = PAGE.replace("__HOME__", json.dumps({**cfg["home"], "map": cfg["ui"]["map"]})).encode(), "text/html; charset=utf-8"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            try:
+                body = json.dumps(mark_noisy(cfg, demo, t0)).encode()
+            except Exception as e:
+                body = json.dumps({"error": str(e)}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    print(f"serving on http://{host}:{port}", flush=True)
+    ThreadingHTTPServer((host, port), H).serve_forever()
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="flightnoise")
+    ap.add_argument("cmd", nargs="?", default="check", choices=["check", "watch", "serve", "mark"])
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="127.0.0.1", help="bind address (use 0.0.0.0 inside a container)")
+    ap.add_argument("--config", type=Path, default=Path("config.toml"))
+    ap.add_argument("--demo", action="store_true", help="use synthetic traffic, no network")
+    ap.add_argument("--lat", type=float)
+    ap.add_argument("--lon", type=float)
+    args = ap.parse_args(argv)
+
+    cfg = load_config(args.config)
+    if args.lat is not None:
+        cfg["home"]["lat"] = args.lat
+    if args.lon is not None:
+        cfg["home"]["lon"] = args.lon
+    import os
+    if cfg["home"]["lat"] is None and os.environ.get("HOME_LAT"):
+        cfg["home"]["lat"] = float(os.environ["HOME_LAT"])
+    if cfg["home"]["lon"] is None and os.environ.get("HOME_LON"):
+        cfg["home"]["lon"] = float(os.environ["HOME_LON"])
+    if cfg["home"]["lat"] is None or cfg["home"]["lon"] is None:
+        print("Home coordinates missing. Copy config.example.toml to config.toml and fill in lat/lon.",
+              file=sys.stderr)
+        return 2
+
+    if args.cmd == "serve":
+        return serve(cfg, args.demo, args.port, args.host)
+    if args.cmd == "mark":
+        print(json.dumps(mark_noisy(cfg, args.demo, time.time()), indent=1))
+        return 0
+    logp = Path(cfg["log"]["path"])
+    t0 = time.time()
+    seen: dict[str, str] = {}
+    while True:
+        try:
+            rows = analyse(fetch(cfg, args.demo, t0), cfg)
+        except Exception as e:  # network hiccups shouldn't kill watch mode
+            print(f"fetch failed: {e}", file=sys.stderr)
+            rows = []
+            if args.cmd == "check":
+                return 1
+        print(f"\n[{datetime.now():%H:%M:%S}]")
+        print(fmt_table(rows))
+        for p, lvl, sev in rows:
+            if sev == "quiet":
+                continue
+            key = p.ac.icao
+            if seen.get(key) == sev:
+                continue
+            seen[key] = sev
+            log_event(logp, p, lvl, sev)
+            if cfg["alert"]["notify"] and args.cmd == "watch":
+                notify(f"Flight noise: {sev}",
+                       f"{airline_for(p.ac.callsign)} {p.ac.callsign or p.ac.icao} ({p.ac.type_code}) ~{lvl:.0f} dBA in {p.t_cpa_s:.0f}s")
+        if args.cmd == "check":
+            return 0
+        time.sleep(cfg["alert"]["poll_s"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,6 @@
+config.toml
+reports*.jsonl
+flights.jsonl
+build/
+__pycache__/
+*.pyc
