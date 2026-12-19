@@ -106,6 +106,14 @@ values it prints as repository secrets (`GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, 
 Every column and dashboard label is a dotted-underline term: hover (or tap, or focus with the keyboard) to see a
 tooltip explaining it (CPA, in_s, dBA, severity, AGL, and so on). The numbers in the explanations (audible, noticeable
 and loud levels, radius) come from the running configuration. The **EN / PT-BR** switch at the top changes the whole
-page; the choice is remembered in the browser, and the first visit follows the browser language. All texts live in
+page; the choice is remembered in the browser, and Portuguese (PT-BR) is the default. All texts live in
 `flightnoise/glossary.py`; `tests/test_glossary.py` fails if a term or label is missing in either language.
 The legislation footnote and the private history page are still English only.
+
+## Who is visiting? (scanner tracking)
+`python3 deploy/visitors_report.py` reads the Cloud Run request logs and groups every address into: probe (asked for
+`.env`, admin pages and similar), known scanner (named internet scanners, or browser-like agents from data-centre hosts),
+crawler / link preview, script, deploy check (our own smoke test), browser, you and scheduler. Use `--days`, `--service`
+(`flightnoise` for the private site), `--json`, and mark your own addresses with `--mine` or `FLIGHTNOISE_MY_IPS`.
+The groups are heuristics. Cloud Run keeps request logs for 30 days by default; the app also writes JSON security events
+(`not_found`, `bad_method`, `scanner_probe`, `rate_limited`) that the alert policies watch.
