@@ -151,6 +151,7 @@ Troubles worth remembering, since a project without an organization behaves diff
 - Added GitHub ruleset `protect-main` on `main`: pull request required, `test` check must pass, no force push or deletion.
 - **14:52** The docs-only deploy was rolled back by mistake: the new public revision answered its first request with a 502 (cold start) and the smoke test had no retry. Services were put back on the latest revision by hand. Fix: warm-up and retries in the smoke test, and `--to-latest` after each deploy so a past rollback cannot leave traffic pinned.
 - **12:05** Added the hover glossary (every column and dashboard term explained, numbers taken from the config) and an EN / PT-BR switch remembered in the browser. Legislation footnote and history page stay English for now.
+- **12:30** Portuguese (PT-BR) is now the default language. Added `deploy/visitors_report.py` (and `flightnoise/visitors.py`) to see who visits and who scans. First report, covering the first ~2 hours public: about 30 outside addresses, a dozen automated scanners and certificate-watchers (they appeared minutes after the HTTPS certificate was issued), no probing for sensitive files, no failed logins on the private site from anyone but the owner. Only public data was reachable.
 
 ## Lessons learned
 - A Google Cloud project without an organization needs a custom OAuth client for IAP; do that first.
