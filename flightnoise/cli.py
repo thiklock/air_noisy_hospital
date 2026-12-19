@@ -175,15 +175,20 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 #tip{position:fixed;z-index:50;max-width:min(340px,calc(100vw - 16px));padding:.6rem .75rem;border-radius:8px;background:#0b1220;color:#e6edf7;
  font:13px/1.45 system-ui;box-shadow:0 6px 24px #0008;pointer-events:none;text-align:left;font-weight:400}
 #tip[hidden]{display:none}#tip b{display:block;margin-bottom:.25rem;color:#7dd3fc}
+#consent{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 24px));
+ background:#0b1220;color:#e6edf7;padding:.8rem 1rem;border-radius:10px;box-shadow:0 6px 24px #0008;font-size:13px;line-height:1.45}
+#consent[hidden]{display:none}#consent button{font:inherit;margin:.5rem .5rem 0 0;padding:.3rem .9rem;border-radius:6px;border:1px solid #7dd3fc;background:none;color:#e6edf7;cursor:pointer}
+#consent #c_yes{background:#3b82f6;border-color:#3b82f6}
 #card{min-width:220px;font-size:14px}#card img{width:240px;border-radius:8px;display:block;margin-top:.5rem}</style>
 <div id=tip role=tooltip hidden></div>
+<div id=consent role=dialog aria-live=polite hidden><span data-k=consent></span><br><button id=c_yes type=button data-k=accept></button><button id=c_no type=button data-k=decline></button></div>
 <details id=dash open><summary><span data-k=today></span> <small id=dd></small></summary>
 <div class=r><span><span class=g data-g=detected data-k=detected></span><br><small id=dr></small></span><b id=dn>-</b></div>
 <div class=r><span><span class=g data-g=disturbed data-k=disturbed></span><br><small id=da></small></span><b id=dx>-</b></div>
 <div class=r><span><span class=g data-g=loudest data-k=loudest></span><br><small id=dl></small></span><b id=dm>-</b></div>
 <div class=r><span class=g data-g=time data-k=time></span><b id=dh>-</b></div>
 <div id=hrs></div><small class=g data-g=hours data-k=hours></small></details>
-<div id=bar><span data-k=help></span><span><span data-k=language></span>: <button id=l_en type=button>EN</button> <button id=l_pt type=button>PT-BR</button></span></div>
+<div id=bar><span data-k=help></span><span><span data-k=language></span>: <button id=l_en type=button>EN</button> <button id=l_pt type=button>PT-BR</button></span><button id=c_open type=button data-k=cookies hidden></button></div>
 <h2><span data-k=title>__TITLE__</span> <small id=t></small></h2><p id=intro data-k=intro style="color:#888;max-width:760px;margin:.2rem 0 1rem">__DESC__</p><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
 <div id=marks><button id=mk data-g=heard data-k=hear style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button>
 <button id=mq data-g=quiet data-k=cant style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button> <span id=mm></span>
@@ -282,6 +287,16 @@ async function go(){const r=await (await fetch('/api')).json();if(!Array.isArray
 const mark=async heard=>{const r=await (await fetch('/mark',{method:'POST',headers:{'X-Mark':'1','X-Heard':heard?'1':'0','X-Icao':sel||''}})).json();mm.textContent=r.aircraft?T('saved')+' ('+(heard?T('heardWord'):T('couldNot'))+'): '+r.aircraft.airline+' '+r.aircraft.flight+' ('+r.aircraft.dist_now_m+' '+T('away')+')':(r.error?T('error')+': '+r.error:T('noAc'))};
 if(!HOME.readonly){mk.onclick=()=>mark(true);mq.onclick=()=>mark(false)}
 l_en.onclick=()=>setLang('en');l_pt.onclick=()=>setLang('pt');apply();
+function loadGA(){if(!HOME.ga||window.__ga)return;window.__ga=1;window['ga-disable-'+HOME.ga]=false;window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};
+ gtag('js',new Date());gtag('config',HOME.ga,{anonymize_ip:true,allow_google_signals:false,allow_ad_personalization_signals:false});
+ const s=document.createElement('script');s.async=true;const n=document.querySelector('script[nonce]');if(n)s.nonce=n.nonce;
+ s.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(HOME.ga);document.head.appendChild(s)}
+let ch=null;try{ch=localStorage.getItem('ga')}catch(e){}
+const askGA=()=>{consent.hidden=false};
+if(HOME.ga){c_open.hidden=false;ch=='yes'?loadGA():ch=='no'?0:askGA()}
+c_yes.onclick=()=>{try{localStorage.setItem('ga','yes')}catch(e){}consent.hidden=true;loadGA()};
+c_no.onclick=()=>{try{localStorage.setItem('ga','no')}catch(e){}consent.hidden=true;if(HOME.ga)window['ga-disable-'+HOME.ga]=true};
+c_open.onclick=askGA;
 
 if(innerWidth<700)dash.open=false;
 const fh=m=>m>=60?Math.floor(m/60)+' '+T('h')+' '+Math.round(m%60)+' '+T('min'):Math.round(m)+' '+T('min');
