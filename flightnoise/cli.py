@@ -208,7 +208,7 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <script>
 const HOME=__HOME__;
 const I=__I18N__;
-let L='en';try{const v=localStorage.getItem('lang');L=v=='en'||v=='pt'?v:((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en')}catch(e){}
+let L='en';try{const v=localStorage.getItem('lang');L=v=='en'||v=='pt'?v:'pt'}catch(e){}
 const T=k=>(I.ui[L][k]??I.ui.en[k]??k);
 const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k]:I.lim[k]!==undefined?I.lim[k]:m));
 const fromV=v=>I.compass[L][v]||v;
@@ -227,7 +227,7 @@ document.addEventListener('focusout',hideTip);
 document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()},true);
 document.addEventListener('keydown',e=>{if(e.key=='Escape')hideTip()});
 addEventListener('scroll',hideTip,{passive:true});
-function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';
+function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';document.title=T('title');
  document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=fill(T(e.dataset.k))});
  document.querySelectorAll('.g').forEach(e=>{e.tabIndex=0});
  l_en.setAttribute('aria-pressed',L=='en');l_pt.setAttribute('aria-pressed',L=='pt');

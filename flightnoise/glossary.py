@@ -103,7 +103,7 @@ GLOSSARY: dict[str, dict[str, tuple[str, str]]] = {
 
 UI: dict[str, dict[str, str]] = {
     "en": {
-        "title": "Flights near home", "today": "Today at the hospital", "within": "within {radius} km",
+        "title": "Flights disturbing the rest and agonizing the patients of Hospital Florianópolis", "today": "Today at the hospital", "within": "within {radius} km",
         "audible": "audible: est. {aud} dBA or more", "detected": "Flights detected",
         "disturbed": "Flights that disturbed", "loudest": "Loudest", "time": "Time disturbed",
         "hours": "hours of the day, 00 to 23 (red = disturbed)", "hearingNow": "HEARING NOW:",
@@ -119,7 +119,7 @@ UI: dict[str, dict[str, str]] = {
         "quietW": "quiet", "noticeableW": "noticeable", "loudW": "loud", "language": "Language",
     },
     "pt": {
-        "title": "Voos perto de casa", "today": "Hoje no hospital", "within": "dentro de {radius} km",
+        "title": "Voos perturbando o descanso e agoniando os pacientes do Hospital Florianópolis", "today": "Hoje no hospital", "within": "dentro de {radius} km",
         "audible": "audível: est. {aud} dBA ou mais", "detected": "Voos detectados",
         "disturbed": "Voos que incomodaram", "loudest": "Mais alto", "time": "Tempo incomodado",
         "hours": "horas do dia, 00 a 23 (vermelho = incomodou)", "hearingNow": "AUDÍVEL AGORA:",
