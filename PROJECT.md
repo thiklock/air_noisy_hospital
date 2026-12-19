@@ -15,7 +15,7 @@ dependencies in the app). Runs locally, in Docker, on Google Cloud Run, or on AW
 - Public read-only site and private marking site both live on Google Cloud Run.
 - Public site also served from a custom subdomain with a Google-managed HTTPS certificate.
 - Budget hard cutoff at R$100/month, early warning at R$5, security alert emails active.
-- Code is on GitHub on branch `gcp-public-private-split`, not yet merged (the repo has no `main`).
+- Code is on GitHub; pushes to `main` deploy automatically through GitHub Actions.
 
 ## Architecture
 
@@ -144,11 +144,27 @@ Run from the project folder (`flight_noise/`), not from its parent.
 1. `deploy/gcp_deploy.sh` creates the private service with IAP.
 2. The public service, stats bucket, scheduler job and custom domain were created by hand with
    `gcloud` and the Cloud Run domain-mapping API; they are **not scripted yet** (see backlog).
-3. Redeploy either service with `gcloud run deploy <service> --source .` (settings are kept).
+3. **Automatic deploys:** every push to `main` runs `.github/workflows/ci-cd.yml` (see below).
+4. Manual redeploy of either service: `gcloud run deploy <service> --source .` (settings are kept).
+
+## CI/CD (GitHub Actions)
+- `pull_request`: unit tests + container build. `push` to `main`: tests, build and push one image to
+  Artifact Registry, deploy **both** services with that image, smoke test, automatic rollback on failure.
+- **Keyless:** GitHub's OIDC token is exchanged through Workload Identity Federation for a short-lived
+  token of the `github-deployer` service account. No key file exists. The provider only accepts
+  tokens from this repository's `main` branch, so forks, pull requests and other branches cannot deploy.
+- `github-deployer` has `roles/run.developer` (project), `artifactregistry.writer` (one repo) and
+  `serviceAccountUser` on the two runtime accounts. It cannot change who may invoke a service.
+- The workflow reads four repository secrets (ids, not credentials): `GCP_PROJECT_ID`,
+  `GCP_PROJECT_NUMBER`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`. They are masked in the public logs.
+- One-time Google-side setup: `deploy/gcp_github_cicd.sh` (idempotent). Old images are cleaned up
+  (keep 5 newest, delete older than 7 days).
+- Rollback by hand: `gcloud run services update-traffic <service> --to-revisions <REVISION>=100`.
 
 ## Git conventions
 - A merge guard blocks pushes to `main`; work goes on feature branches and a pull request.
 - Push uses a repo-only deploy key via `core.sshCommand` in this repo's git config.
+- Merging to `main` **deploys to production**; the pull request is the gate, so review before merging.
 - Commit author is the GitHub no-reply identity. Commits end with the Claude co-author line.
 
 ## Known limits and backlog
@@ -157,7 +173,8 @@ Run from the project folder (`flight_noise/`), not from its parent.
 - IAP audit logs are off, so stranger attempts blocked at Google's edge are not visible.
 - Time disturbed is sampled once a minute (about a minute of error per event).
 - Straight-line flight prediction only; dBA values are ballpark until calibrated with marks.
-- Deploy scripts do not yet cover the public service, bucket, scheduler job or domain mapping.
+- Deploy scripts do not yet cover the public service, bucket, scheduler job or domain mapping
+  (the CI/CD identity is scripted in `deploy/gcp_github_cicd.sh`).
 - AWS Lambda wrapper has not been updated for the history page, public mode or stats.
 - Custom domain is on the public site only; IAP on a custom domain needs a load balancer (~US$18/month).
-- Open: merge the branch (create `main` or make `initial-import` the default branch).
+- Open: protect `main` with a ruleset (require a pull request and the `test` check).

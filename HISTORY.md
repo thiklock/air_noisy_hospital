@@ -136,6 +136,18 @@ Troubles worth remembering, since a project without an organization behaves diff
   none found (only the hospital's public coordinates appear, in tests).
 - **11:31** Wrote `PROJECT.md`, this file, and a private operations file.
 
+### Continuous deployment (11:35-)
+- **11:35** Request: deploy automatically with a GitHub Action whenever `main` changes.
+- Chose **keyless** authentication (Workload Identity Federation) over a stored key: nothing to leak or rotate.
+  The provider trusts only this repository's `main` branch. Script: `deploy/gcp_github_cicd.sh`.
+- New service account `github-deployer` with the minimum roles (run.developer, one Artifact Registry
+  repo, act-as on the two runtime accounts). Old images are cleaned up automatically.
+- Workflow `.github/workflows/ci-cd.yml`: tests and container build on pull requests; on `main` it also
+  builds, pushes, deploys both services, smoke tests (public 200/404/405, private sign-in redirect,
+  no mark buttons on the public page) and rolls back on failure. Project ids are masked in public logs.
+- Four repository secrets added on GitHub (ids only). A test of the deployer by impersonation failed
+  because the owner lacks the token-creator role on it; left to the first real run instead.
+
 ## Lessons learned
 - A Google Cloud project without an organization needs a custom OAuth client for IAP; do that first.
 - OpenStreetMap tile servers reject requests without a referrer: keep `strict-origin`, never `no-referrer`.
