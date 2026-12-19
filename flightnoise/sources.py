@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import urllib.request
 
 from .geo import FT, KT, Aircraft
@@ -17,28 +18,51 @@ def _get_json(url: str, timeout: float = 10.0) -> dict:
         return json.load(r)
 
 
+_HEX = re.compile(r"^[0-9a-fA-F]{6}$")
+
+
+def _clean(value, bad: str, n: int) -> str:
+    return re.sub(bad, "", str(value or ""))[:n]
+
+
+def _num(value, lo: float, hi: float, default: float = 0.0) -> float:
+    v = float(value if value is not None else default)
+    if not math.isfinite(v):
+        raise ValueError("non-finite")
+    return min(max(v, lo), hi)
+
+
 def parse_readsb(payload: dict) -> list[Aircraft]:
-    """Parse readsb-style v2 JSON (adsb.lol, airplanes.live, adsb.fi share this shape)."""
+    """Parse readsb-style v2 JSON (adsb.fi, adsb.lol, airplanes.live share this shape).
+
+    Everything in this feed is attacker-controllable (anyone can transmit ADS-B), so every field is
+    validated: identifiers are restricted to safe characters, numbers are range-checked, and one bad
+    record is skipped instead of breaking the whole feed.
+    """
     out = []
     for a in payload.get("ac") or payload.get("aircraft") or []:
-        if a.get("lat") is None or a.get("lon") is None:
-            continue
-        alt = a.get("alt_geom", a.get("alt_baro"))
-        on_ground = alt == "ground"
-        alt_m = 0.0 if on_ground or alt is None else float(alt) * FT
-        rate = a.get("geom_rate", a.get("baro_rate", 0)) or 0
-        out.append(Aircraft(
-            icao=a.get("hex", ""),
-            callsign=(a.get("flight") or "").strip(),
-            lat=float(a["lat"]), lon=float(a["lon"]),
-            alt_m=alt_m,
-            speed_ms=float(a.get("gs") or 0) * KT,
-            track_deg=float(a.get("track") or 0),
-            vrate_ms=float(rate) * FT / 60.0,
-            category=a.get("category", "") or "",
-            type_code=a.get("t", "") or "",
-            on_ground=on_ground,
-        ))
+        try:
+            icao = str(a.get("hex", ""))
+            if not _HEX.match(icao) or a.get("lat") is None or a.get("lon") is None:
+                continue
+            alt = a.get("alt_geom", a.get("alt_baro"))
+            on_ground = alt == "ground"
+            alt_m = 0.0 if on_ground or alt is None else _num(alt, -500, 30_000 / FT) * FT
+            rate = a.get("geom_rate", a.get("baro_rate", 0)) or 0
+            out.append(Aircraft(
+                icao=icao.lower(),
+                callsign=_clean(a.get("flight"), r"[^A-Za-z0-9 -]", 8).strip().upper(),
+                lat=_num(a["lat"], -90, 90), lon=_num(a["lon"], -180, 180),
+                alt_m=alt_m,
+                speed_ms=_num(a.get("gs"), 0, 1500) * KT,
+                track_deg=_num(a.get("track"), 0, 360) % 360,
+                vrate_ms=_num(rate, -30_000, 30_000) * FT / 60.0,
+                category=_clean(a.get("category"), r"[^A-Za-z0-9]", 2).upper(),
+                type_code=_clean(a.get("t"), r"[^A-Za-z0-9]", 4).upper(),
+                on_ground=on_ground,
+            ))
+        except (TypeError, ValueError, AttributeError):
+            continue  # malformed or hostile record
     return out
 
 

@@ -49,9 +49,9 @@ class Noise(unittest.TestCase):
 class Sources(unittest.TestCase):
     def test_parse_readsb(self):
         pl = {"ac": [
-            {"hex": "abc", "flight": "TAM1 ", "lat": -23.4, "lon": -46.6, "alt_baro": 3000,
+            {"hex": "abc123", "flight": "TAM1 ", "lat": -23.4, "lon": -46.6, "alt_baro": 3000,
              "gs": 200, "track": 90, "baro_rate": -600, "t": "A320", "category": "A3"},
-            {"hex": "gnd", "lat": -23.4, "lon": -46.6, "alt_baro": "ground"},
+            {"hex": "abc124", "lat": -23.4, "lon": -46.6, "alt_baro": "ground"},
             {"hex": "nopos"},
         ]}
         out = parse_readsb(pl)
@@ -79,3 +79,23 @@ class Airlines(unittest.TestCase):
         self.assertEqual(airline_for("GLO1234"), "GOL")
         self.assertIn("Private", airline_for("N123HX"))
         self.assertIn("Unknown airline", airline_for("ZZZ12"))
+
+
+class Hostile(unittest.TestCase):
+    """ADS-B is attacker-controlled input."""
+
+    def test_markup_stripped_from_identifiers(self):
+        out = parse_readsb({"ac": [{"hex": "abc123", "lat": -23.4, "lon": -46.6, "alt_baro": 3000,
+                                    "flight": "<img src=x onerror=alert(1)>", "t": "<script>", "category": "A3\"><"}]})
+        self.assertEqual(len(out), 1)
+        for field in (out[0].callsign, out[0].type_code, out[0].category):
+            self.assertFalse(set('<>"\'&/=') & set(field), field)
+        self.assertLessEqual(len(out[0].callsign), 8)
+
+    def test_bad_hex_and_values_skipped_not_fatal(self):
+        good = {"hex": "abc123", "lat": -23.4, "lon": -46.6, "alt_baro": 3000, "gs": 200}
+        out = parse_readsb({"ac": [
+            {**good, "hex": "<b>x"}, {**good, "lat": "nan"}, {**good, "gs": "inf"},
+            {**good, "alt_baro": {"a": 1}}, {**good, "lat": 9999}, "garbage", good]})
+        self.assertEqual([a.icao for a in out], ["abc123", "abc123"])  # lat 9999 is clamped, not trusted
+        self.assertLessEqual(max(a.lat for a in out), 90)

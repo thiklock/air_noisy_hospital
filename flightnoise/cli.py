@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -86,11 +87,15 @@ def fmt_table(rows) -> str:
     return "\n".join(lines)
 
 
-def build_report(cfg, demo: bool, t0: float, note: str = "") -> dict:
-    """A user report 'this one was noisy', attaching the aircraft nearest to home right now."""
+def build_report(cfg, demo: bool, t0: float, note: str = "", heard: bool = True, icao: str | None = None) -> dict:
+    """A user report: 'I heard this one' (heard=True) or 'I could NOT hear this one' (heard=False).
+    Attaches the chosen aircraft (by icao) or else the one nearest to home right now."""
     rows = analyse(fetch(cfg, demo, t0), cfg)
-    nearest = min(rows, key=lambda r: r[0].dist_now_m, default=None)
-    rec = {"ts": datetime.now().isoformat(timespec="seconds"), "noisy": True, "source": "user",
+    if icao:
+        nearest = next((r for r in rows if r[0].ac.icao.lower() == icao), None)
+    else:
+        nearest = min(rows, key=lambda r: r[0].dist_now_m, default=None)
+    rec = {"ts": datetime.now().isoformat(timespec="seconds"), "noisy": heard, "heard": heard, "source": "user",
            "note": note, "aircraft": None}
     if nearest:
         p, lvl, sev = nearest
@@ -156,7 +161,9 @@ tr.hearing{background:#e5484d;color:#fff;animation:b .8s step-end infinite}
 svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s step-end infinite}
 #card{min-width:220px;font-size:14px}#card img{width:240px;border-radius:8px;display:block;margin-top:.5rem}</style>
 <h2>Flights near home <small id=t></small></h2><div id=ban></div><table id=tb></table>
-<button id=mk style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔊 Mark nearest plane as noisy</button> <span id=mm></span>
+<div id=marks><button id=mk style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔊 I hear it (mark noisy)</button>
+<button id=mq style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔇 I can't hear it</button> <span id=mm></span>
+<div style="font-size:.8rem;color:#888">Marks the plane selected in the table (or the nearest one). Saved privately.</div></div>
 <h3>Where it is relative to you</h3>
 <div id=map><svg id=sv width=560 height=560 viewBox="0 0 560 560"><g id=tl></g><g id=dy></g></svg><div id=card>Click a flight.</div></div>
 <footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
@@ -164,21 +171,22 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <p><small>Not legal advice. Summary of public sources; check the official texts before filing.</small></p>
 <b>Legislation</b>
 <ul>
-<li><b>Código Brasileiro de Aeronáutica</b> (<a target=_blank href="https://planalto.gov.br/ccivil_03/LEIS/L7565.htm">Lei 7.565/1986</a>): base aviation law. Aviation is federal, so the city cannot regulate flights, only land use around the airport.</li>
-<li><b>RBAC 161 (ANAC)</b>: every public airport needs a registered Noise Zoning Plan (PZR) with 75 and 65 dB contours. Latest found: <a target=_blank href="https://pergamum.anac.gov.br/pergamum/vinculos/RBAC161EMD03.pdf">Emenda 03 (2021)</a>; a <a target=_blank href="https://www.gov.br/anac/pt-br/acesso-a-informacao/participacao-social/consultas-publicas/consultas/2023/07/emenda-rbac-161.pdf">2023 draft amendment</a> exists (status unconfirmed).</li>
-<li><b>RBAC 36 (ANAC)</b>: noise limits for the aircraft themselves, <a target=_blank href="https://www.anac.gov.br/assuntos/legislacao/legislacao-1/rbha-e-rbac/rbac/rbac-36/@@display-file/anexo_norma/RBAC36EMD31%20-%20Portugues.pdf">Emenda 31</a>.</li>
+<li><b>Código Brasileiro de Aeronáutica</b> (<a target=_blank rel="noopener noreferrer" href="https://planalto.gov.br/ccivil_03/LEIS/L7565.htm">Lei 7.565/1986</a>): base aviation law. Aviation is federal, so the city cannot regulate flights, only land use around the airport.</li>
+<li><b>RBAC 161 (ANAC)</b>: every public airport needs a registered Noise Zoning Plan (PZR) with 75 and 65 dB contours. Latest found: <a target=_blank rel="noopener noreferrer" href="https://pergamum.anac.gov.br/pergamum/vinculos/RBAC161EMD03.pdf">Emenda 03 (2021)</a>; a <a target=_blank rel="noopener noreferrer" href="https://www.gov.br/anac/pt-br/acesso-a-informacao/participacao-social/consultas-publicas/consultas/2023/07/emenda-rbac-161.pdf">2023 draft amendment</a> exists (status unconfirmed).</li>
+<li><b>RBAC 36 (ANAC)</b>: noise limits for the aircraft themselves, <a target=_blank rel="noopener noreferrer" href="https://www.anac.gov.br/assuntos/legislacao/legislacao-1/rbha-e-rbac/rbac/rbac-36/@@display-file/anexo_norma/RBAC36EMD31%20-%20Portugues.pdf">Emenda 31</a>.</li>
 <li><b>CONAMA Res. 001/1990</b> and <b>Portaria 1.141/GM5/1987</b>: older noise references (content not confirmed).</li>
 </ul>
 <b>Who to complain to</b>
 <ul>
-<li><b>Airport operator</b> (Floripa Airport): must handle every noise complaint; airports above 7,000 movements/year keep a noise management commission (CGRA) with residents. <a target=_blank href="https://floripa-airport.com/assets/zurich-floripa-ptbr/media/content-page/blocks/files/FLN_Apresenta%C3%A7%C3%A3o%20CGRA%2028-11-2023.pdf">FLN CGRA presentation (2023)</a>.</li>
-<li><b>ANAC</b>: complaint via its ombudsman on the Fala.BR platform. See ANAC's <a target=_blank href="https://www.gov.br/anac/pt-br/assuntos/regulados/aerodromos/ruido-aeronautico/arquivos/manual_5715255_caderno_de_boas_praticas_ruido_aeronautico_v3.pdf">aircraft noise good-practices guide</a>.</li>
+<li><b>Airport operator</b> (Floripa Airport): must handle every noise complaint; airports above 7,000 movements/year keep a noise management commission (CGRA) with residents. <a target=_blank rel="noopener noreferrer" href="https://floripa-airport.com/assets/zurich-floripa-ptbr/media/content-page/blocks/files/FLN_Apresenta%C3%A7%C3%A3o%20CGRA%2028-11-2023.pdf">FLN CGRA presentation (2023)</a>.</li>
+<li><b>ANAC</b>: complaint via its ombudsman on the Fala.BR platform. See ANAC's <a target=_blank rel="noopener noreferrer" href="https://www.gov.br/anac/pt-br/assuntos/regulados/aerodromos/ruido-aeronautico/arquivos/manual_5715255_caderno_de_boas_praticas_ruido_aeronautico_v3.pdf">aircraft noise good-practices guide</a>.</li>
 <li><b>DECEA</b>: sets the flight routes, relevant if the issue is where planes fly over you.</li>
 </ul>
 <p>Tip: include date, time, flight number, airline and estimated dBA. Use the "Mark nearest plane as noisy" button above to build that record.</p>
 </details></footer>
 <script>
 const HOME=__HOME__;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let R=[],sel=null,photo={},lastT=null;
 const PL='M0,-12L3,-2L12,3L12,6L3,4L2,10L5,12L5,14L0,13L-5,14L-5,12L-2,10L-3,4L-12,6L-12,3L-3,-2Z';
 const col=o=>o.hearing?'#ff3b3b':o.severity=='loud'?'#ff8a3b':o.severity=='noticeable'?'#f5c23b':'#7dd3fc';
@@ -203,14 +211,14 @@ function draw(){
   h+=`<line x1=${x} y1=${y} x2=${cx} y2=${cy} stroke=${c} stroke-width=${on?2.5:1.2} stroke-dasharray="6 4" opacity=${on?1:.6} />`;
   h+=`<circle cx=${cx} cy=${cy} r=3 fill=${c} />`;
   h+=`<g class="${o.hearing?'hb':''}" transform="translate(${x},${y}) rotate(${o.track}) scale(${on?1.5:1})"><path d="${PL}" fill=${c} stroke=#0b1220 /></g>`;
-  h+=`<text x=${x+14} y=${y-8} fill=#e2e8f0 font-size=12 font-weight=${on?700:400}>${o.flight} · ${o.airline}</text>`;
+  h+=`<text x=${x+14} y=${y-8} fill=#e2e8f0 font-size=12 font-weight=${on?700:400}>${esc(o.flight)} · ${esc(o.airline)}</text>`;
  });
  h+=`<g transform="translate(${C},${C})"><rect x=-11 y=-11 width=22 height=22 rx=4 fill=#fff stroke=#7f1d1d stroke-width=1.5 /><path d="M-2.5,-8 h5 v5.5 h5.5 v5 h-5.5 v5.5 h-5 v-5.5 h-5.5 v-5 h5.5Z" fill=#dc2626 /><text y=26 text-anchor=middle fill=#fca5a5 font-size=12 font-weight=700>HOSPITAL</text></g>`;
  dy.innerHTML=h;
  const o=R.find(o=>o.icao==sel);
- card.innerHTML=o?`<b>${o.flight}</b> — ${o.airline}<br>${o.type} · ${o.class}<br>${o.now_km} km away, from ${o.from}<br>Closest: ${o.cpa_m} m in ${o.in_s}s<br>Estimated ${o.dba} dBA<div id=ph></div>`:'Click a flight.';
- if(o){if(photo[o.icao]===undefined){photo[o.icao]=null;fetch('https://api.planespotters.net/pub/photos/hex/'+o.icao).then(r=>r.json()).then(d=>{photo[o.icao]=d.photos&&d.photos[0]?d.photos[0].thumbnail_large.src:'';draw()}).catch(()=>{photo[o.icao]=''})}
-  if(photo[o.icao])ph.innerHTML='<img src="'+photo[o.icao]+'" alt="aircraft photo"><small>Photo: planespotters.net</small>'}
+ card.innerHTML=o?`<b>${esc(o.flight)}</b> — ${esc(o.airline)}<br>${esc(o.type)} · ${esc(o.class)}<br>${esc(o.now_km)} km away, from ${esc(o.from)}<br>Closest: ${o.cpa_m} m in ${o.in_s}s<br>Estimated ${o.dba} dBA<div id=ph></div>`:'Click a flight.';
+ if(o){if(photo[o.icao]===undefined){photo[o.icao]=null;fetch('https://api.planespotters.net/pub/photos/hex/'+o.icao).then(r=>r.json()).then(d=>{const u=d.photos&&d.photos[0]?d.photos[0].thumbnail_large.src:'';photo[o.icao]=String(u).startsWith('https://t.plnspttrs.net/')?u:'';draw()}).catch(()=>{photo[o.icao]=''})}
+  if(photo[o.icao])ph.innerHTML='<img src="'+esc(photo[o.icao])+'" alt="aircraft photo"><small>Photo: planespotters.net</small>'}
 }
 async function go(){const r=await (await fetch('/api')).json();if(!Array.isArray(r))return;R=r;
  if(!R.find(o=>o.icao==sel))sel=R.length?R[0].icao:null;
@@ -218,9 +226,10 @@ async function go(){const r=await (await fetch('/api')).json();if(!Array.isArray
  ban.style.display=h.length?'block':'none';ban.textContent=h.length?'HEARING NOW: '+h.map(o=>o.airline+' '+o.flight+' ('+o.now_dba+' dBA)').join(', '):'';
  const c=['flight','airline','type','class','from','now_km','cpa_m','in_s','agl_m','dba','severity'];
  tb.innerHTML='<tr>'+c.map(x=>'<th>'+x+'</th>').join('')+'<th>map</th></tr>'+
- (R.length?R.map(o=>'<tr data-i="'+o.icao+'" class="'+(o.hearing?'hearing':o.severity)+(o.icao==sel?' sel':'')+'">'+c.map(x=>'<td>'+o[x]+'</td>').join('')+'<td><a target=_blank href="https://globe.adsb.fi/?icao='+o.icao+'">route</a></td></tr>').join(''):'<tr><td colspan=12>No aircraft on a pass.</td></tr>');
+ (R.length?R.map(o=>'<tr data-i="'+esc(o.icao)+'" class="'+esc(o.hearing?'hearing':o.severity)+(o.icao==sel?' sel':'')+'">'+c.map(x=>'<td>'+esc(o[x])+'</td>').join('')+'<td><a target=_blank rel="noopener noreferrer" href="https://globe.adsb.fi/?icao='+encodeURIComponent(o.icao)+'">route</a></td></tr>').join(''):'<tr><td colspan=12>No aircraft on a pass.</td></tr>');
  t.textContent=new Date().toLocaleTimeString();draw()}
-mk.onclick=async()=>{const r=await (await fetch('/mark',{method:'POST',headers:{'X-Mark':'1'}})).json();mm.textContent=r.aircraft?'Saved: '+r.aircraft.airline+' '+r.aircraft.flight+' ('+r.aircraft.dist_now_m+' m away)':(r.error?'Error: '+r.error:'Saved (no aircraft nearby)')};
+const mark=async heard=>{const r=await (await fetch('/mark',{method:'POST',headers:{'X-Mark':'1','X-Heard':heard?'1':'0','X-Icao':sel||''}})).json();mm.textContent=r.aircraft?'Saved ('+(heard?'heard':'could not hear')+'): '+r.aircraft.airline+' '+r.aircraft.flight+' ('+r.aircraft.dist_now_m+' m away)':(r.error?'Error: '+r.error:'Saved (no aircraft found)')};
+if(!HOME.readonly){mk.onclick=()=>mark(true);mq.onclick=()=>mark(false)}
 tb.onclick=e=>{const r=e.target.closest('tr[data-i]');if(r&&e.target.tagName!='A'){sel=r.dataset.i;go()}};
 go();setInterval(go,5000)
 </script>
@@ -229,36 +238,48 @@ go();setInterval(go,5000)
 
 def serve(cfg, demo: bool, port: int, host: str = "127.0.0.1") -> int:
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    t0 = time.time()
+    from .web import MIN_PASSWORD, App, make_saver
+    pw = os.environ.get("APP_PASSWORD") or None
+    local = host in ("127.0.0.1", "localhost", "::1")
+    public = os.environ.get("FLIGHTNOISE_MODE") == "public"   # read-only, no password, no storage
+    if public:
+        pw = None
+    if not local and not pw and not public and os.environ.get("FLIGHTNOISE_OPEN") != "1":
+        print("Refusing to listen on a non-local address without APP_PASSWORD "
+              "(set FLIGHTNOISE_OPEN=1 to allow an open server on a private network).", file=sys.stderr)
+        return 2
+    if pw and len(pw) < MIN_PASSWORD:
+        print(f"Refusing to start: APP_PASSWORD must be at least {MIN_PASSWORD} characters.", file=sys.stderr)
+        return 2
+    app = App(cfg, demo, pw, None if public else make_saver(demo), public=public)
 
     class H(BaseHTTPRequestHandler):
-        def do_GET(self):
-            if self.path == "/api":
-                try:
-                    body, ctype = json.dumps(rows_json(analyse(fetch(cfg, demo, t0), cfg))).encode(), "application/json"
-                except Exception as e:
-                    body, ctype = json.dumps({"error": str(e)}).encode(), "application/json"
-            else:
-                body, ctype = PAGE.replace("__HOME__", json.dumps({**cfg["home"], "map": cfg["ui"]["map"]})).encode(), "text/html; charset=utf-8"
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.end_headers()
-            self.wfile.write(body)
+        timeout = 10                 # drop slow or stalled connections (slowloris)
+        server_version = "flightnoise"
+        sys_version = ""             # do not advertise the Python version
 
-        def do_POST(self):
-            try:
-                body = json.dumps(mark_noisy(cfg, demo, t0)).encode()
-            except Exception as e:
-                body = json.dumps({"error": str(e)}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
+        def _go(self, method):
+            status, headers, body = app.respond(method, self.path, {k.lower(): v for k, v in self.headers.items()},
+                                                self.client_address[0])
+            self.send_response(status)
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            if method != "HEAD":
+                self.wfile.write(body)
 
-        def log_message(self, *a):
+        do_GET = lambda self: self._go("GET")
+        do_POST = lambda self: self._go("POST")
+        do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_HEAD = lambda self: self._go(self.command)
+
+        def log_message(self, *a):   # access logging is done by the app as structured security events
             pass
 
-    print(f"serving on http://{host}:{port}", flush=True)
+        def log_error(self, *a):
+            pass
+
+    print(f"serving on http://{host}:{port}" + (" (PUBLIC read-only)" if public else " (password required)" if pw else ""), flush=True)
     ThreadingHTTPServer((host, port), H).serve_forever()
     return 0
 
