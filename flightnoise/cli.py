@@ -165,21 +165,30 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 #hrs i{flex:1;background:#2b3a52;min-height:2px;border-radius:1px}#hrs i.on{background:#e5484d}
 @media(min-width:1200px){#dash{position:fixed;top:1rem;right:1rem;width:250px;margin:0}}
 #tb{display:block;overflow-x:auto}@media(max-width:700px){body{margin:1rem}}
+#bar{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;font-size:13px;color:#888;margin-bottom:.4rem}
+#bar button{font:inherit;padding:.15rem .6rem;border:1px solid #8886;border-radius:6px;background:none;color:inherit;cursor:pointer}
+#bar button[aria-pressed=true]{background:#3b82f6;color:#fff;border-color:#3b82f6}
+.g{border-bottom:1px dotted currentColor;cursor:help}
+#tip{position:fixed;z-index:50;max-width:min(340px,calc(100vw - 16px));padding:.6rem .75rem;border-radius:8px;background:#0b1220;color:#e6edf7;
+ font:13px/1.45 system-ui;box-shadow:0 6px 24px #0008;pointer-events:none;text-align:left;font-weight:400}
+#tip[hidden]{display:none}#tip b{display:block;margin-bottom:.25rem;color:#7dd3fc}
 #card{min-width:220px;font-size:14px}#card img{width:240px;border-radius:8px;display:block;margin-top:.5rem}</style>
-<details id=dash open><summary>Today at the hospital <small id=dd></small></summary>
-<div class=r><span>Flights detected<br><small id=dr></small></span><b id=dn>-</b></div>
-<div class=r><span>Flights that disturbed<br><small id=da></small></span><b id=dx>-</b></div>
-<div class=r><span>Loudest<br><small id=dl></small></span><b id=dm>-</b></div>
-<div class=r><span>Time disturbed</span><b id=dh>-</b></div>
-<div id=hrs></div><small>hours of the day, 00 to 23 (red = disturbed)</small></details>
-<h2>Flights near home <small id=t></small></h2><div id=ban></div><table id=tb></table>
-<div id=marks><button id=mk style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔊 I hear it (mark noisy)</button>
-<button id=mq style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔇 I can't hear it</button> <span id=mm></span>
-<div style="font-size:.8rem;color:#888">Marks the plane selected in the table (or the nearest one). Saved privately. <a href="/history">View history</a></div></div>
-<h3>Where it is relative to you</h3>
-<div id=map><svg id=sv width=560 height=560 viewBox="0 0 560 560"><g id=tl></g><g id=dy></g></svg><div id=card>Click a flight.</div></div>
+<div id=tip role=tooltip hidden></div>
+<details id=dash open><summary><span data-k=today></span> <small id=dd></small></summary>
+<div class=r><span><span class=g data-g=detected data-k=detected></span><br><small id=dr></small></span><b id=dn>-</b></div>
+<div class=r><span><span class=g data-g=disturbed data-k=disturbed></span><br><small id=da></small></span><b id=dx>-</b></div>
+<div class=r><span><span class=g data-g=loudest data-k=loudest></span><br><small id=dl></small></span><b id=dm>-</b></div>
+<div class=r><span class=g data-g=time data-k=time></span><b id=dh>-</b></div>
+<div id=hrs></div><small class=g data-g=hours data-k=hours></small></details>
+<div id=bar><span data-k=help></span><span><span data-k=language></span>: <button id=l_en type=button>EN</button> <button id=l_pt type=button>PT-BR</button></span></div>
+<h2><span data-k=title></span> <small id=t></small></h2><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
+<div id=marks><button id=mk data-g=heard data-k=hear style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button>
+<button id=mq data-g=quiet data-k=cant style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button> <span id=mm></span>
+<div style="font-size:.8rem;color:#888"><span data-k=marksNote></span> <a href="/history" data-k=history></a></div></div>
+<h3 data-k=where></h3>
+<div id=map><svg id=sv width=560 height=560 viewBox="0 0 560 560"><g id=tl></g><g id=dy></g></svg><div id=card></div></div>
 <footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
-<details id=law><summary>Footnote: aircraft noise legislation and where to complain (Brazil)</summary>
+<details id=law><summary data-k=law></summary>
 <p><small>Not legal advice. Summary of public sources; check the official texts before filing.</small></p>
 <b>Legislation</b>
 <ul>
@@ -198,6 +207,34 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 </details></footer>
 <script>
 const HOME=__HOME__;
+const I=__I18N__;
+let L='en';try{const v=localStorage.getItem('lang');L=v=='en'||v=='pt'?v:((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en')}catch(e){}
+const T=k=>(I.ui[L][k]??I.ui.en[k]??k);
+const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k]:I.lim[k]!==undefined?I.lim[k]:m));
+const fromV=v=>I.compass[L][v]||v;
+const sevV=v=>I.ui[L][v+'W']||v;
+const tip=document.getElementById('tip');
+function showTip(el){const g=I.g[el.dataset.g];if(!g)return;const x=g[L];
+ const b=document.createElement('b');b.textContent=x.t;const d=document.createElement('span');d.textContent=fill(x.d);
+ tip.textContent='';tip.append(b,d);tip.hidden=false;
+ const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.min(Math.max(8,r.left),Math.max(8,innerWidth-w-8))+'px';
+ let top=r.bottom+8;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-8);tip.style.top=top+'px'}
+const hideTip=()=>{tip.hidden=true};
+document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()});
+document.addEventListener('focusin',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()});
+document.addEventListener('focusout',hideTip);
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()},true);
+document.addEventListener('keydown',e=>{if(e.key=='Escape')hideTip()});
+addEventListener('scroll',hideTip,{passive:true});
+function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';
+ document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=fill(T(e.dataset.k))});
+ document.querySelectorAll('.g').forEach(e=>{e.tabIndex=0});
+ l_en.setAttribute('aria-pressed',L=='en');l_pt.setAttribute('aria-pressed',L=='pt');
+ const c=['flight','airline','type','class','from','now_km','cpa_m','in_s','agl_m','dba','severity'];
+ th.innerHTML='<tr>'+c.map(x=>'<th><span class=g tabindex=0 data-g="'+x+'">'+esc(T('col_'+x))+'</span></th>').join('')+'<th><span class=g tabindex=0 data-g=route>'+esc(T('map'))+'</span></th></tr>'}
+function setLang(l){L=l;try{localStorage.setItem('lang',l)}catch(e){}hideTip();apply();go();stats()}
+
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let R=[],sel=null,photo={},lastT=null;
 const PL='M0,-12L3,-2L12,3L12,6L3,4L2,10L5,12L5,14L0,13L-5,14L-5,12L-2,10L-3,4L-12,6L-12,3L-3,-2Z';
@@ -228,25 +265,25 @@ function draw(){
  h+=`<g transform="translate(${C},${C})"><rect x=-11 y=-11 width=22 height=22 rx=4 fill=#fff stroke=#7f1d1d stroke-width=1.5 /><path d="M-2.5,-8 h5 v5.5 h5.5 v5 h-5.5 v5.5 h-5 v-5.5 h-5.5 v-5 h5.5Z" fill=#dc2626 /><text y=26 text-anchor=middle fill=#fca5a5 font-size=12 font-weight=700>HOSPITAL</text></g>`;
  dy.innerHTML=h;
  const o=R.find(o=>o.icao==sel);
- card.innerHTML=o?`<b>${esc(o.flight)}</b> — ${esc(o.airline)}<br>${esc(o.type)} · ${esc(o.class)}<br>${esc(o.now_km)} km away, from ${esc(o.from)}<br>Closest: ${o.cpa_m} m in ${o.in_s}s<br>Estimated ${o.dba} dBA<div id=ph></div>`:'Click a flight.';
+ card.innerHTML=o?`<b>${esc(o.flight)}</b> — ${esc(o.airline)}<br><span class=g tabindex=0 data-g=type>${esc(o.type)}</span> · <span class=g tabindex=0 data-g=class>${esc(o.class)}</span><br>${esc(o.now_km)} ${esc(T('kmAway'))} ${esc(fromV(o.from))}<br><span class=g tabindex=0 data-g=cpa_m>${esc(T('closest'))}</span>: ${o.cpa_m} m ${esc(T('in'))} ${o.in_s}s<br><span class=g tabindex=0 data-g=dba>${esc(T('estimated'))}</span> ${o.dba} dBA<div id=ph></div>`:esc(T('click'));
  if(o){if(photo[o.icao]===undefined){photo[o.icao]=null;fetch('https://api.planespotters.net/pub/photos/hex/'+o.icao).then(r=>r.json()).then(d=>{const u=d.photos&&d.photos[0]?d.photos[0].thumbnail_large.src:'';photo[o.icao]=String(u).startsWith('https://t.plnspttrs.net/')?u:'';draw()}).catch(()=>{photo[o.icao]=''})}
-  if(photo[o.icao])ph.innerHTML='<img src="'+esc(photo[o.icao])+'" alt="aircraft photo"><small>Photo: planespotters.net</small>'}
+  if(photo[o.icao])ph.innerHTML='<img src="'+esc(photo[o.icao])+'" alt="aircraft photo"><small>'+esc(T('photo'))+': planespotters.net</small>'}
 }
 async function go(){const r=await (await fetch('/api')).json();if(!Array.isArray(r))return;R=r;
  if(!R.find(o=>o.icao==sel))sel=R.length?R[0].icao:null;
  const h=R.filter(o=>o.hearing);
- ban.style.display=h.length?'block':'none';ban.textContent=h.length?'HEARING NOW: '+h.map(o=>o.airline+' '+o.flight+' ('+o.now_dba+' dBA)').join(', '):'';
+ ban.style.display=h.length?'block':'none';ban.textContent='';if(h.length){const g=document.createElement('span');g.className='g';g.tabIndex=0;g.dataset.g='hearing';g.textContent=T('hearingNow');ban.append(g,' '+h.map(o=>o.airline+' '+o.flight+' ('+o.now_dba+' dBA)').join(', '))}
  const c=['flight','airline','type','class','from','now_km','cpa_m','in_s','agl_m','dba','severity'];
- tb.innerHTML='<tr>'+c.map(x=>'<th>'+x+'</th>').join('')+'<th>map</th></tr>'+
- (R.length?R.map(o=>'<tr data-i="'+esc(o.icao)+'" class="'+esc(o.hearing?'hearing':o.severity)+(o.icao==sel?' sel':'')+'">'+c.map(x=>'<td>'+esc(o[x])+'</td>').join('')+'<td><a target=_blank rel="noopener noreferrer" href="https://globe.adsb.fi/?icao='+encodeURIComponent(o.icao)+'">route</a></td></tr>').join(''):'<tr><td colspan=12>No aircraft on a pass.</td></tr>');
- t.textContent=new Date().toLocaleTimeString();draw()}
-const mark=async heard=>{const r=await (await fetch('/mark',{method:'POST',headers:{'X-Mark':'1','X-Heard':heard?'1':'0','X-Icao':sel||''}})).json();mm.textContent=r.aircraft?'Saved ('+(heard?'heard':'could not hear')+'): '+r.aircraft.airline+' '+r.aircraft.flight+' ('+r.aircraft.dist_now_m+' m away)':(r.error?'Error: '+r.error:'Saved (no aircraft found)')};
+ tr.innerHTML=(R.length?R.map(o=>'<tr data-i="'+esc(o.icao)+'" class="'+esc(o.hearing?'hearing':o.severity)+(o.icao==sel?' sel':'')+'">'+c.map(x=>'<td>'+esc(x=='from'?fromV(o[x]):x=='severity'?sevV(o[x]):o[x])+'</td>').join('')+'<td><a target=_blank rel="noopener noreferrer" href="https://globe.adsb.fi/?icao='+encodeURIComponent(o.icao)+'">'+esc(T('route'))+'</a></td></tr>').join(''):'<tr><td colspan=12>'+esc(T('none'))+'</td></tr>');
+ t.textContent=new Date().toLocaleTimeString(L=='pt'?'pt-BR':undefined);draw()}
+const mark=async heard=>{const r=await (await fetch('/mark',{method:'POST',headers:{'X-Mark':'1','X-Heard':heard?'1':'0','X-Icao':sel||''}})).json();mm.textContent=r.aircraft?T('saved')+' ('+(heard?T('heardWord'):T('couldNot'))+'): '+r.aircraft.airline+' '+r.aircraft.flight+' ('+r.aircraft.dist_now_m+' '+T('away')+')':(r.error?T('error')+': '+r.error:T('noAc'))};
 if(!HOME.readonly){mk.onclick=()=>mark(true);mq.onclick=()=>mark(false)}
+l_en.onclick=()=>setLang('en');l_pt.onclick=()=>setLang('pt');apply();
 
 if(innerWidth<700)dash.open=false;
-const fh=m=>m>=60?Math.floor(m/60)+' h '+Math.round(m%60)+' min':Math.round(m)+' min';
+const fh=m=>m>=60?Math.floor(m/60)+' '+T('h')+' '+Math.round(m%60)+' '+T('min'):Math.round(m)+' '+T('min');
 async function stats(){try{const S=await (await fetch('/stats.json')).json();
- dd.textContent=S.day;dr.textContent='within '+S.radius_km+' km';da.textContent='audible: est. '+S.audible_dba+' dBA or more';
+ dd.textContent=S.day;dr.textContent=fill(T('within'),{radius:S.radius_km});da.textContent=fill(T('audible'),{aud:S.audible_dba});
  dn.textContent=S.detected;dx.textContent=S.disturbed;dm.textContent=S.max_dba==null?'-':Math.round(S.max_dba)+' dBA';dl.textContent=S.max_flight?S.max_flight:'';
  dh.textContent=fh(S.disturbed_min);const mx=Math.max(1,...S.hours_min);
  hrs.innerHTML=S.hours_min.map((m,i)=>'<i class="'+(m>0?'on':'')+'" style="height:'+Math.max(6,Math.round(100*m/mx))+'%" title="'+String(i).padStart(2,'0')+'h: '+Math.round(m)+' min"></i>').join('')}catch(e){}}

@@ -101,3 +101,11 @@ tests, builds one image, deploys it to both Cloud Run services, smoke-tests them
 automatically if a check fails. Authentication is keyless (Workload Identity Federation) and limited to
 this repository's `main` branch. Set it up once with `deploy/gcp_github_cicd.sh`, then store the four
 values it prints as repository secrets (`GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`).
+
+## Glossary and language
+Every column and dashboard label is a dotted-underline term: hover (or tap, or focus with the keyboard) to see a
+tooltip explaining it (CPA, in_s, dBA, severity, AGL, and so on). The numbers in the explanations (audible, noticeable
+and loud levels, radius) come from the running configuration. The **EN / PT-BR** switch at the top changes the whole
+page; the choice is remembered in the browser, and the first visit follows the browser language. All texts live in
+`flightnoise/glossary.py`; `tests/test_glossary.py` fails if a term or label is missing in either language.
+The legislation footnote and the private history page are still English only.
