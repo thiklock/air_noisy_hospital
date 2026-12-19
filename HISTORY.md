@@ -147,6 +147,8 @@ Troubles worth remembering, since a project without an organization behaves diff
   no mark buttons on the public page) and rolls back on failure. Project ids are masked in public logs.
 - Four repository secrets added on GitHub (ids only). A test of the deployer by impersonation failed
   because the owner lacks the token-creator role on it; left to the first real run instead.
+- **11:44** PR #1 merged; first automatic deploy from `main` succeeded (tests, deploy of both services, smoke test; rollback not needed).
+- Added GitHub ruleset `protect-main` on `main`: pull request required, `test` check must pass, no force push or deletion.
 
 ## Lessons learned
 - A Google Cloud project without an organization needs a custom OAuth client for IAP; do that first.
