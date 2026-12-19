@@ -177,4 +177,4 @@ Run from the project folder (`flight_noise/`), not from its parent.
   (the CI/CD identity is scripted in `deploy/gcp_github_cicd.sh`).
 - AWS Lambda wrapper has not been updated for the history page, public mode or stats.
 - Custom domain is on the public site only; IAP on a custom domain needs a load balancer (~US$18/month).
-- Open: protect `main` with a ruleset (require a pull request and the `test` check).
+- `main` is protected by the GitHub ruleset `protect-main`: pull request required (0 approvals), the `test` check must pass, no force pushes, no deletion.
