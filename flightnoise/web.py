@@ -16,7 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import cli, stats as statsmod
+from . import cli, glossary, stats as statsmod
 
 USER = "flight"
 MIN_PASSWORD = 16
@@ -244,7 +244,7 @@ class App:
         if method == "GET" and path == "/":
             nonce = secrets.token_urlsafe(16)
             home = {**self.cfg["home"], "map": self.cfg["ui"]["map"], "readonly": self.public}
-            page = cli.PAGE.replace("__HOME__", json.dumps(home)).replace("<style>", f'<style nonce="{nonce}">') \
+            page = cli.PAGE.replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
                 .replace("<script>", f'<script nonce="{nonce}">')
             if self.public:   # the public page carries no marking UI at all
                 page = re.sub(r"<div id=marks>.*?</div>\s*</div>", "", page, flags=re.S)

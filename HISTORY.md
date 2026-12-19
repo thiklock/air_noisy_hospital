@@ -150,6 +150,7 @@ Troubles worth remembering, since a project without an organization behaves diff
 - **11:44** PR #1 merged; first automatic deploy from `main` succeeded (tests, deploy of both services, smoke test; rollback not needed).
 - Added GitHub ruleset `protect-main` on `main`: pull request required, `test` check must pass, no force push or deletion.
 - **14:52** The docs-only deploy was rolled back by mistake: the new public revision answered its first request with a 502 (cold start) and the smoke test had no retry. Services were put back on the latest revision by hand. Fix: warm-up and retries in the smoke test, and `--to-latest` after each deploy so a past rollback cannot leave traffic pinned.
+- **12:05** Added the hover glossary (every column and dashboard term explained, numbers taken from the config) and an EN / PT-BR switch remembered in the browser. Legislation footnote and history page stay English for now.
 
 ## Lessons learned
 - A Google Cloud project without an organization needs a custom OAuth client for IAP; do that first.
