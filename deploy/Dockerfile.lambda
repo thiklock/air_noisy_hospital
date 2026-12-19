@@ -1,0 +1,5 @@
+# AWS Lambda container image. Build from the repo root: docker build -f deploy/Dockerfile.lambda .
+FROM public.ecr.aws/lambda/python:3.12
+COPY flightnoise ${LAMBDA_TASK_ROOT}/flightnoise
+COPY deploy/lambda_function.py ${LAMBDA_TASK_ROOT}/
+CMD ["lambda_function.handler"]
