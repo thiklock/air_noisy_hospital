@@ -22,6 +22,12 @@ python3 -m unittest discover -s tests -t .
 Live queries send your coordinates (rounded to 4 decimals) to the chosen ADS-B provider.
 Nothing is geocoded, and the address itself is never stored.
 
+### Google Analytics (optional, public site only)
+Set `FLIGHTNOISE_GA_ID=G-XXXXXXXXXX` on the **public** service to enable it. It is off by default and never active on the
+private service. A banner asks visitors (PT/EN) and the Google script loads only after "Accept" (choice kept in
+localStorage; a "Cookies" button reopens it). IP anonymisation is on and ad/Google-signals personalisation is off. The CSP
+is widened for Google hosts on the home page response only, and still has no `unsafe-inline`/`unsafe-eval` for scripts.
+
 ## Known limits / next steps
 - Straight-line prediction only; no use of runway/approach procedures.
 - dBA levels are ballpark. Calibrate with `[levels]` overrides after comparing against what you hear.
