@@ -77,6 +77,8 @@ jobs:
         run: |
           for s in "$PUBLIC_SERVICE" "$PRIVATE_SERVICE"; do
             gcloud run deploy "$s" --image "$IMAGE" --region "$REGION" --quiet > /dev/null
+            # a previous rollback pins traffic to an old revision; always send traffic to the newest one
+            gcloud run services update-traffic "$s" --region "$REGION" --to-latest --quiet > /dev/null
             echo "deployed $s"
           done
 
@@ -86,7 +88,16 @@ jobs:
           PUB=$(gcloud run services describe "$PUBLIC_SERVICE" --region "$REGION" --format='value(status.url)')
           PRIV=$(gcloud run services describe "$PRIVATE_SERVICE" --region "$REGION" --format='value(status.url)')
           echo "::add-mask::$PUB"; echo "::add-mask::$PRIV"
-          code() { curl -s -o /dev/null -m 30 -w '%{http_code}' "$@"; }
+          # A fresh revision can answer its very first request with a 502 while it starts: warm up, then retry.
+          code() {
+            local c=000
+            for i in 1 2 3 4 5; do
+              c=$(curl -s -o /dev/null -m 30 -w '%{http_code}' "$@") || c=000
+              case "$c" in 5??|000) sleep 5;; *) break;; esac
+            done
+            echo "$c"
+          }
+          code "$PUB/api" > /dev/null; code "$PRIV/" > /dev/null
           check() { if [ "$2" = "$3" ]; then echo "ok   $1 ($3)"; else echo "FAIL $1: expected $2, got $3"; fail=1; fi; }
           check "public page"              200 "$(code "$PUB/")"
           check "public api"               200 "$(code "$PUB/api")"
