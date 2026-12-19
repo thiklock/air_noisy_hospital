@@ -165,7 +165,7 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 #dash{background:#0b1220;color:#e6edf7;border-radius:10px;padding:.7rem .9rem;margin:0 0 1rem;font-size:14px;max-width:420px}
 #dash summary{font-weight:700;cursor:pointer}#dash .r{display:flex;justify-content:space-between;gap:1rem;padding:.25rem 0;border-bottom:1px solid #ffffff22}
 #dash .r b{font-size:1.15rem}#dash small{color:#9fb0c8}#hrs{display:flex;align-items:flex-end;gap:2px;height:36px;margin-top:.5rem}
-#hrs i{flex:1;background:#2b3a52;min-height:2px;border-radius:1px}#hrs i.on{background:#e5484d}
+#hrs i{flex:1;position:relative;height:100%;cursor:default}#hrs i::after{content:'';position:absolute;left:0;right:0;bottom:0;height:var(--h);min-height:2px;background:#2b3a52;border-radius:1px}#hrs i.on::after{background:#e5484d}#hrs i:hover::after{outline:1px solid #fff}
 @media(min-width:1200px){#dash{position:fixed;top:1rem;right:1rem;width:250px;margin:0}}
 #tb{display:block;overflow-x:auto}@media(max-width:700px){body{margin:1rem}}
 #bar{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;font-size:13px;color:#888;margin-bottom:.4rem}
@@ -222,17 +222,23 @@ const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k
 const fromV=v=>I.compass[L][v]||v;
 const sevV=v=>I.ui[L][v+'W']||v;
 const tip=document.getElementById('tip');
-function showTip(el){const g=I.g[el.dataset.g];if(!g)return;const x=g[L];
+function place(el){const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.min(Math.max(8,r.left),Math.max(8,innerWidth-w-8))+'px';
+ let top=r.bottom+8;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-8);tip.style.top=top+'px'}
+function showHour(el){const h=+el.dataset.h,m=+el.dataset.m,p=n=>String(n).padStart(2,'0');
+ const b=document.createElement('b');b.textContent=p(h)+':00 – '+p(h)+':59';const d=document.createElement('span');d.textContent=m>0?T('hourDist').replace('%m',m):T('hourQuiet');
+ tip.textContent='';tip.append(b,d);tip.hidden=false;place(el)}
+function showTip(el){if(el.dataset.h!==undefined)return showHour(el);const g=I.g[el.dataset.g];if(!g)return;const x=g[L];
  const b=document.createElement('b');b.textContent=x.t;const d=document.createElement('span');d.textContent=fill(x.d);
  tip.textContent='';tip.append(b,d);tip.hidden=false;
  const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
  tip.style.left=Math.min(Math.max(8,r.left),Math.max(8,innerWidth-w-8))+'px';
  let top=r.bottom+8;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-8);tip.style.top=top+'px'}
 const hideTip=()=>{tip.hidden=true};
-document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()});
-document.addEventListener('focusin',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()});
+document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('[data-g],[data-h]');g?showTip(g):hideTip()});
+document.addEventListener('focusin',e=>{const g=e.target.closest&&e.target.closest('[data-g],[data-h]');g?showTip(g):hideTip()});
 document.addEventListener('focusout',hideTip);
-document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()},true);
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-g],[data-h]');g?showTip(g):hideTip()},true);
 document.addEventListener('keydown',e=>{if(e.key=='Escape')hideTip()});
 addEventListener('scroll',hideTip,{passive:true});
 function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';document.title=T('title');
@@ -304,7 +310,7 @@ async function stats(){try{const S=await (await fetch('/stats.json')).json();
  dd.textContent=S.day;dr.textContent=fill(T('within'),{radius:S.radius_km});da.textContent=fill(T('audible'),{aud:S.audible_dba});
  dn.textContent=S.detected;dx.textContent=S.disturbed;dm.textContent=S.max_dba==null?'-':Math.round(S.max_dba)+' dBA';dl.textContent=S.max_flight?S.max_flight:'';
  dh.textContent=fh(S.disturbed_min);const mx=Math.max(1,...S.hours_min);
- hrs.innerHTML=S.hours_min.map((m,i)=>'<i class="'+(m>0?'on':'')+'" style="height:'+Math.max(6,Math.round(100*m/mx))+'%" title="'+String(i).padStart(2,'0')+'h: '+Math.round(m)+' min"></i>').join('')}catch(e){}}
+ hrs.innerHTML=S.hours_min.map((m,i)=>'<i class="'+(m>0?'on':'')+'" style="--h:'+Math.max(6,Math.round(100*m/mx))+'%" data-h="'+i+'" data-m="'+Math.round(m)+'"></i>').join('')}catch(e){}}
 stats();setTimeout(stats,4000);setInterval(stats,60000);
 tb.onclick=e=>{const r=e.target.closest('tr[data-i]');if(r&&e.target.tagName!='A'){sel=r.dataset.i;go()}};
 go();setInterval(go,5000)
