@@ -31,16 +31,73 @@ Nothing is geocoded, and the address itself is never stored.
 ## Docker
 ```bash
 docker build -t flightnoise .
-docker run --rm -p 127.0.0.1:8765:8765 -v "$PWD/config.toml:/app/config.toml:ro" flightnoise   # http://localhost:8765
+docker run --rm -p 127.0.0.1:8080:8080 -e FLIGHTNOISE_OPEN=1 \
+  -v "$PWD/config.toml:/app/config.toml:ro" flightnoise      # http://localhost:8080
 ```
-Add `--demo` after `serve` for synthetic traffic. Keep the port bound to 127.0.0.1: the local server has no password.
+Add `-e APP_PASSWORD=...` instead of `FLIGHTNOISE_OPEN=1` to require a password (user name `flight`).
+Without one, the server refuses to listen on a non-local address. Keep the published port bound to 127.0.0.1.
 
-## Deploy to AWS (about $0/month)
-The same repo builds an AWS Lambda container image (`--target lambda`), pushed to ECR and served from a
-password-protected Function URL, with DynamoDB for saved reports. Install Docker and AWS CLI v2, run
-`aws configure`, then:
+## Deploy to Google Cloud Run (about $0/month)
+Cloud Run scales to zero and has an always-free tier. Reports are saved in Firestore. Install the
+[gcloud CLI](https://cloud.google.com/sdk/docs/install), create a project with billing enabled, then:
 ```bash
-APP_PASSWORD="a-strong-password" ./deploy/deploy.sh   # prints the URL; user name is "flight"
-./deploy/teardown.sh                                  # removes everything, including saved reports
+gcloud auth login
+gcloud config set project YOUR_PROJECT_ID
+APP_PASSWORD="a-strong-password" ./deploy/gcp_deploy.sh   # prints the URL; user name is "flight"
+# Access is Google sign-in (IAP) limited to your account, then the password. A project with no organization needs a
+# one-time console step: the script prints it. PUBLIC=1 skips sign-in (password only).
+./deploy/gcp_teardown.sh                                  # removes the service (saved reports are kept)
 ```
-The deployed copy holds your coordinates as Lambda env vars in your own AWS account.
+The deployed service holds your coordinates and password as environment variables in your own project.
+Set a budget alert (Billing -> Budgets) so a mistake cannot surprise you.
+
+## Deploy to AWS Lambda (alternative)
+`./deploy/aws_deploy.sh` and `./deploy/aws_teardown.sh` do the same on AWS (Lambda container + DynamoDB).
+Needs Docker and AWS CLI v2 signed in.
+
+## Security
+- **Authentication:** HTTP Basic over HTTPS (user `flight`), password of at least 16 characters (stored in Secret Manager on GCP).
+  Five failed logins lock an address for 15 minutes (even the correct password is refused while locked); 30 failures
+  across all addresses lock everyone for 5 minutes.
+- **Untrusted input:** ADS-B data is attacker-controllable, so identifiers are character-restricted and numbers range-checked
+  server-side, and everything is HTML-escaped in the browser. A strict nonce-based Content-Security-Policy blocks injected scripts.
+- **Headers:** CSP, X-Frame-Options DENY, HSTS, nosniff, no-referrer. CSRF on `/mark` is blocked by a custom header plus `Sec-Fetch-Site`.
+- **Logging:** every security event is one JSON log line (`event`: `auth_failed`, `lockout`, `blocked_locked_out`, `scanner_probe`,
+  `bad_method`, `csrf_blocked`, `auth_ok`, ...) with `ip`, `path`, `ua`, `xff`. Passwords and Authorization headers are never logged.
+  On GCP these become Cloud Logging entries: filter with `jsonPayload.event="auth_failed"`.
+- **Alerts (GCP):** `./deploy/gcp_security_alerts.sh` emails you on bursts of attack events and on any lockout.
+- **Spending cap (GCP):** `./deploy/gcp_budget_cutoff.sh` unlinks billing at the budget limit.
+
+## Public site + private marking site (GCP)
+
+One image, two Cloud Run services:
+
+| Service | Access | Can do |
+|---|---|---|
+| `flightnoise-public` | anyone, no login | read-only dashboard (`FLIGHTNOISE_MODE=public`). `/` and `/api` only; every other method is 405. Per-IP rate limit (120 req/min). Runs as `flightnoise-public-sa`, which has **no IAM roles**, so it cannot touch Firestore. |
+| `flightnoise` | Google sign-in (IAP) + app password | same view plus "I hear it" / "I can't hear it" buttons. Marks go to Firestore `reports` with `heard: true/false`. |
+
+Deploy the public one with:
+
+    gcloud run deploy flightnoise-public --source . --region us-central1 --allow-unauthenticated --no-iap \
+      --service-account flightnoise-public-sa@PROJECT.iam.gserviceaccount.com --max-instances 2 \
+      --set-env-vars FLIGHTNOISE_MODE=public,HOME_LAT=...,HOME_LON=...
+
+## Daily stats panel
+
+A side panel ("Today at the hospital") shows, for the current day (Florianópolis time, UTC-3): flights detected within the
+radius, flights that were audible (estimated dBA at the hospital >= `audible_dba`), the loudest one, and the time disturbed
+(total plus an hour-by-hour strip). It is open on desktop and collapsed on phones.
+
+The server is stateless, so the tally is stored: `stats/` files locally, or one small Cloud Storage object per day
+(`STATS_STORE=gcs`, `STATS_BUCKET=...`) in production, updated with compare-and-swap. Only the public service writes
+(`flightnoise-public-sa` has `objectUser` on that one bucket); the private service only reads (`objectViewer`).
+Cloud Scheduler job `flightnoise-tick` calls `GET /tick` on the public service every minute so the day keeps counting when
+nobody has the page open. Time disturbed is sampled once a minute, so it is accurate to about a minute per event.
+
+## Continuous deployment (GitHub Actions)
+Pull requests run the tests and a container build. When `main` changes, `.github/workflows/ci-cd.yml`
+tests, builds one image, deploys it to both Cloud Run services, smoke-tests them and rolls back
+automatically if a check fails. Authentication is keyless (Workload Identity Federation) and limited to
+this repository's `main` branch. Set it up once with `deploy/gcp_github_cicd.sh`, then store the four
+values it prints as repository secrets (`GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`).
