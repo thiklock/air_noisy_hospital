@@ -91,6 +91,31 @@ class Throttle:
         self.fails.pop(ip, None)
 
 
+HISTORY_PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Flight noise: history</title>
+<style>body{font:15px system-ui,sans-serif;margin:1rem;max-width:1000px}table{border-collapse:collapse;width:100%}
+td,th{padding:.3rem .5rem;border-bottom:1px solid #ddd;text-align:left}.h{color:#b00020;font-weight:600}.n{color:#2e7d32;font-weight:600}
+.box{display:inline-block;margin:.3rem 1rem .6rem 0;padding:.5rem .8rem;background:#f4f4f4;border-radius:6px}small{color:#666}</style>
+<h2>Marks history</h2><p><a href="/">&larr; back to live view</a></p><div id=sum></div><table id=tb></table>
+<p><small>Times are shown in your browser's timezone. "Est. dBA" is what the model predicted at the moment you marked.</small></p>
+<script>
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'-';
+fetch('/history.json').then(r=>r.json()).then(L=>{
+ if(!Array.isArray(L)){tb.innerHTML='<tr><td>Could not load history.</td></tr>';return}
+ const dba=r=>r.aircraft&&r.aircraft.est_now_dba!=null?+r.aircraft.est_now_dba:null;
+ const heard=L.filter(r=>r.heard!==false),quiet=L.filter(r=>r.heard===false);
+ const a=heard.map(dba).filter(x=>x!==null),b=quiet.map(dba).filter(x=>x!==null);
+ sum.innerHTML='<span class=box>Heard: <b>'+heard.length+'</b> (avg est. '+avg(a)+' dBA)</span>'+
+  '<span class=box>Could not hear: <b>'+quiet.length+'</b> (avg est. '+avg(b)+' dBA)</span>'+
+  '<br><small>If "could not hear" marks have estimates near or above the "heard" ones, the model is too pessimistic for your home.</small>';
+ tb.innerHTML='<tr><th>When</th><th>Result</th><th>Flight</th><th>Airline</th><th>Type</th><th>Distance</th><th>Est. dBA now</th><th>Est. dBA closest</th></tr>'+
+  L.map(r=>{const x=r.aircraft||{},h=r.heard!==false,d=new Date(r.ts);
+   return '<tr><td>'+esc(isNaN(d)?r.ts:d.toLocaleString())+'</td><td class='+(h?'h':'n')+'>'+(h?'Heard':'Could not hear')+'</td><td>'+esc(x.flight||'-')+'</td><td>'+esc(x.airline||'')+'</td><td>'+esc(x.type||'')+'</td><td>'+(x.dist_now_m!=null?esc((x.dist_now_m/1000).toFixed(1))+' km':'-')+'</td><td>'+esc(x.est_now_dba!=null?x.est_now_dba:'-')+'</td><td>'+esc(x.est_cpa_dba!=null?x.est_cpa_dba:'-')+'</td></tr>'}).join('')+(L.length?'':'<tr><td colspan=8>No marks yet.</td></tr>');
+}).catch(()=>{tb.innerHTML='<tr><td>Could not load history.</td></tr>'});
+</script>"""
+
+
 class RateLimit:
     """Per-address request cap for the public site (fixed window), bounded in memory."""
 
@@ -112,9 +137,9 @@ ICAO = re.compile(r"^[0-9a-z]{6}$")
 
 
 class App:
-    def __init__(self, cfg, demo=False, password=None, saver=None, throttle=None, clock=time.time, public=False):
+    def __init__(self, cfg, demo=False, password=None, saver=None, throttle=None, clock=time.time, public=False, loader=None):
         self.cfg, self.demo, self.password, self.saver = cfg, demo, password, saver
-        self.public, self.rate = public, RateLimit()
+        self.public, self.rate, self.loader = public, RateLimit(), loader
         self.throttle, self.clock = throttle or Throttle(), clock
         self.t0 = clock()
         self._cache = (0.0, None)
@@ -199,6 +224,16 @@ class App:
             if self.public:   # the public page carries no marking UI at all
                 page = re.sub(r"<div id=marks>.*?</div>\s*</div>", "", page, flags=re.S)
             return self._r(200, page, "text/html; charset=utf-8", nonce=nonce)
+        if method == "GET" and path == "/history" and not self.public:
+            nonce = secrets.token_urlsafe(16)
+            page = HISTORY_PAGE.replace("<style>", f'<style nonce="{nonce}">').replace("<script>", f'<script nonce="{nonce}">')
+            return self._r(200, page, "text/html; charset=utf-8", nonce=nonce)
+        if method == "GET" and path == "/history.json" and not self.public:
+            try:
+                return self._r(200, json.dumps(self.loader() if self.loader else []))
+            except Exception as e:
+                log("ERROR", "history_failed", error=e, **ctx)
+                return self._r(500, json.dumps({"error": "could not load"}))
         if method == "GET" and path == "/api":
             try:
                 return self._r(200, json.dumps(self.rows()))
@@ -265,6 +300,66 @@ def firestore_saver():
             "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=10).read()
     return save
+
+
+def file_loader(demo: bool, limit=300):
+    path = Path("reports.demo.jsonl" if demo else "reports.jsonl")
+
+    def load():
+        if not path.exists():
+            return []
+        out = []
+        for line in path.read_text().splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+        return sorted(out, key=lambda r: str(r.get("ts", "")), reverse=True)[:limit]
+    return load
+
+
+def firestore_loader(limit=300):
+    """Newest reports first, via a Firestore structured query (REST) as the Cloud Run service account."""
+    project = os.environ.get("GOOGLE_CLOUD_PROJECT")
+
+    def load():
+        nonlocal project
+        token = json.loads(_metadata("instance/service-accounts/default/token"))["access_token"]
+        project = project or _metadata("project/project-id")
+        url = f"https://firestore.googleapis.com/v1/projects/{project}/databases/(default)/documents:runQuery"
+        q = {"structuredQuery": {"from": [{"collectionId": "reports"}], "limit": limit,
+                                 "orderBy": [{"field": {"fieldPath": "ts"}, "direction": "DESCENDING"}]}}
+        req = urllib.request.Request(url, data=json.dumps(q).encode(), method="POST", headers={
+            "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        out = []
+        for row in json.load(urllib.request.urlopen(req, timeout=10)):
+            doc = row.get("document")
+            if doc:
+                try:
+                    out.append(json.loads(doc["fields"]["data"]["stringValue"]))
+                except (KeyError, ValueError):
+                    continue
+        return out
+    return load
+
+
+def dynamodb_loader(table: str, limit=300):
+    def load():
+        import boto3
+        r = boto3.client("dynamodb").query(TableName=table, KeyConditionExpression="pk = :p",
+                                           ExpressionAttributeValues={":p": {"S": "report"}},
+                                           ScanIndexForward=False, Limit=limit)
+        return [json.loads(i["data"]["S"]) for i in r.get("Items", [])]
+    return load
+
+
+def make_loader(demo: bool):
+    store = os.environ.get("REPORTS_STORE", "file")
+    if store == "firestore":
+        return firestore_loader()
+    if store == "dynamodb":
+        return dynamodb_loader(os.environ["REPORTS_TABLE"])
+    return file_loader(demo)
 
 
 def make_saver(demo: bool):
