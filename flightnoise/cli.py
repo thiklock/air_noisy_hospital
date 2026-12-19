@@ -149,7 +149,7 @@ def rows_json(rows) -> list[dict]:
     } for p, lvl, sev in rows]
 
 
-PAGE = """<!doctype html><meta charset=utf-8><title>Flight noise</title>
+PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Flight noise</title>
 <style>body{font:15px system-ui;margin:2rem;max-width:900px}table{border-collapse:collapse;width:100%}
 td,th{padding:.4rem .6rem;text-align:right;border-bottom:1px solid #8884}td:first-child,th:first-child{text-align:left}
 tr{cursor:pointer}tr.sel td{outline:2px solid #3b82f6;outline-offset:-2px}
@@ -159,7 +159,19 @@ tr.hearing{background:#e5484d;color:#fff;animation:b .8s step-end infinite}
 #ban{display:none;padding:.8rem;margin:1rem 0;font-weight:700;font-size:1.2rem;color:#fff;background:#d00;animation:b .8s step-end infinite}
 #map{display:flex;gap:1rem;margin-top:1.5rem;flex-wrap:wrap;align-items:flex-start}
 svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s step-end infinite}
+#dash{background:#0b1220;color:#e6edf7;border-radius:10px;padding:.7rem .9rem;margin:0 0 1rem;font-size:14px;max-width:420px}
+#dash summary{font-weight:700;cursor:pointer}#dash .r{display:flex;justify-content:space-between;gap:1rem;padding:.25rem 0;border-bottom:1px solid #ffffff22}
+#dash .r b{font-size:1.15rem}#dash small{color:#9fb0c8}#hrs{display:flex;align-items:flex-end;gap:2px;height:36px;margin-top:.5rem}
+#hrs i{flex:1;background:#2b3a52;min-height:2px;border-radius:1px}#hrs i.on{background:#e5484d}
+@media(min-width:1200px){#dash{position:fixed;top:1rem;right:1rem;width:250px;margin:0}}
+#tb{display:block;overflow-x:auto}@media(max-width:700px){body{margin:1rem}}
 #card{min-width:220px;font-size:14px}#card img{width:240px;border-radius:8px;display:block;margin-top:.5rem}</style>
+<details id=dash open><summary>Today at the hospital <small id=dd></small></summary>
+<div class=r><span>Flights detected<br><small id=dr></small></span><b id=dn>-</b></div>
+<div class=r><span>Flights that disturbed<br><small id=da></small></span><b id=dx>-</b></div>
+<div class=r><span>Loudest<br><small id=dl></small></span><b id=dm>-</b></div>
+<div class=r><span>Time disturbed</span><b id=dh>-</b></div>
+<div id=hrs></div><small>hours of the day, 00 to 23 (red = disturbed)</small></details>
 <h2>Flights near home <small id=t></small></h2><div id=ban></div><table id=tb></table>
 <div id=marks><button id=mk style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔊 I hear it (mark noisy)</button>
 <button id=mq style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔇 I can't hear it</button> <span id=mm></span>
@@ -230,6 +242,15 @@ async function go(){const r=await (await fetch('/api')).json();if(!Array.isArray
  t.textContent=new Date().toLocaleTimeString();draw()}
 const mark=async heard=>{const r=await (await fetch('/mark',{method:'POST',headers:{'X-Mark':'1','X-Heard':heard?'1':'0','X-Icao':sel||''}})).json();mm.textContent=r.aircraft?'Saved ('+(heard?'heard':'could not hear')+'): '+r.aircraft.airline+' '+r.aircraft.flight+' ('+r.aircraft.dist_now_m+' m away)':(r.error?'Error: '+r.error:'Saved (no aircraft found)')};
 if(!HOME.readonly){mk.onclick=()=>mark(true);mq.onclick=()=>mark(false)}
+
+if(innerWidth<700)dash.open=false;
+const fh=m=>m>=60?Math.floor(m/60)+' h '+Math.round(m%60)+' min':Math.round(m)+' min';
+async function stats(){try{const S=await (await fetch('/stats.json')).json();
+ dd.textContent=S.day;dr.textContent='within '+S.radius_km+' km';da.textContent='audible: est. '+S.audible_dba+' dBA or more';
+ dn.textContent=S.detected;dx.textContent=S.disturbed;dm.textContent=S.max_dba==null?'-':Math.round(S.max_dba)+' dBA';dl.textContent=S.max_flight?S.max_flight:'';
+ dh.textContent=fh(S.disturbed_min);const mx=Math.max(1,...S.hours_min);
+ hrs.innerHTML=S.hours_min.map((m,i)=>'<i class="'+(m>0?'on':'')+'" style="height:'+Math.max(6,Math.round(100*m/mx))+'%" title="'+String(i).padStart(2,'0')+'h: '+Math.round(m)+' min"></i>').join('')}catch(e){}}
+stats();setTimeout(stats,4000);setInterval(stats,60000);
 tb.onclick=e=>{const r=e.target.closest('tr[data-i]');if(r&&e.target.tagName!='A'){sel=r.dataset.i;go()}};
 go();setInterval(go,5000)
 </script>
@@ -238,6 +259,7 @@ go();setInterval(go,5000)
 
 def serve(cfg, demo: bool, port: int, host: str = "127.0.0.1") -> int:
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from .stats import make_store
     from .web import MIN_PASSWORD, App, make_loader, make_saver
     pw = os.environ.get("APP_PASSWORD") or None
     local = host in ("127.0.0.1", "localhost", "::1")
@@ -252,7 +274,8 @@ def serve(cfg, demo: bool, port: int, host: str = "127.0.0.1") -> int:
         print(f"Refusing to start: APP_PASSWORD must be at least {MIN_PASSWORD} characters.", file=sys.stderr)
         return 2
     app = App(cfg, demo, pw, None if public else make_saver(demo), public=public,
-              loader=None if public else make_loader(demo))
+              loader=None if public else make_loader(demo),
+              stats=make_store(demo), stats_write=public or os.environ.get("STATS_WRITE") == "1" or os.environ.get("STATS_STORE") != "gcs")
 
     class H(BaseHTTPRequestHandler):
         timeout = 10                 # drop slow or stalled connections (slowloris)

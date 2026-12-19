@@ -16,7 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import cli
+from . import cli, stats as statsmod
 
 USER = "flight"
 MIN_PASSWORD = 16
@@ -137,9 +137,11 @@ ICAO = re.compile(r"^[0-9a-z]{6}$")
 
 
 class App:
-    def __init__(self, cfg, demo=False, password=None, saver=None, throttle=None, clock=time.time, public=False, loader=None):
+    def __init__(self, cfg, demo=False, password=None, saver=None, throttle=None, clock=time.time, public=False, loader=None,
+                 stats=None, stats_write=False):
         self.cfg, self.demo, self.password, self.saver = cfg, demo, password, saver
         self.public, self.rate, self.loader = public, RateLimit(), loader
+        self.stats, self.stats_write, self._last_rec, self._stats_cache = stats, stats_write, 0.0, (0.0, None)
         self.throttle, self.clock = throttle or Throttle(), clock
         self.t0 = clock()
         self._cache = (0.0, None)
@@ -161,8 +163,31 @@ class App:
         """Cache upstream ADS-B fetches for 4 s so several open tabs don't hammer the free API."""
         now = self.clock()
         if self._cache[1] is None or now - self._cache[0] > 4:
-            self._cache = (now, cli.rows_json(cli.analyse(cli.fetch(self.cfg, self.demo, self.t0), self.cfg)))
+            an = cli.analyse(cli.fetch(self.cfg, self.demo, self.t0), self.cfg)
+            self._cache = (now, cli.rows_json(an))
+            self._record(an, now)
         return self._cache[1]
+
+    def _record(self, an, now):
+        """Fold this sample into the day's stats (at most once a minute per instance; never breaks the page)."""
+        if not (self.stats and self.stats_write) or now - self._last_rec < 50:
+            return
+        self._last_rec = now
+        a, r = self.cfg["alert"], self.cfg["source"]["radius_km"]
+        day = statsmod.day_and_hour(now)[0]
+        try:
+            self.stats.update(day, lambda st: statsmod.record(st or statsmod.empty(day, r, a["audible_dba"]), an, now))
+        except Exception as e:
+            log("ERROR", "stats_failed", error=e)
+
+    def stats_summary(self):
+        now = self.clock()
+        if self._stats_cache[1] is None or now - self._stats_cache[0] > 20:
+            a, r = self.cfg["alert"], self.cfg["source"]["radius_km"]
+            day = statsmod.day_and_hour(now)[0]
+            st = self.stats.read(day) if self.stats else None
+            self._stats_cache = (now, statsmod.summary(st, day, r, a["audible_dba"]))
+        return self._stats_cache[1]
 
     @staticmethod
     def _r(status, body, ctype="application/json", extra=None, nonce=None):
@@ -233,6 +258,18 @@ class App:
                 return self._r(200, json.dumps(self.loader() if self.loader else []))
             except Exception as e:
                 log("ERROR", "history_failed", error=e, **ctx)
+                return self._r(500, json.dumps({"error": "could not load"}))
+        if method == "GET" and path == "/tick":   # lets a scheduler keep the day's tally going when nobody is watching
+            try:
+                self.rows()
+            except Exception as e:
+                log("ERROR", "upstream_error", error=e, **ctx)
+            return self._r(204, "")
+        if method == "GET" and path == "/stats.json":
+            try:
+                return self._r(200, json.dumps(self.stats_summary()))
+            except Exception as e:
+                log("ERROR", "stats_failed", error=e, **ctx)
                 return self._r(500, json.dumps({"error": "could not load"}))
         if method == "GET" and path == "/api":
             try:
