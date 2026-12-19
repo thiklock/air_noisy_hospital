@@ -94,3 +94,10 @@ The server is stateless, so the tally is stored: `stats/` files locally, or one 
 (`flightnoise-public-sa` has `objectUser` on that one bucket); the private service only reads (`objectViewer`).
 Cloud Scheduler job `flightnoise-tick` calls `GET /tick` on the public service every minute so the day keeps counting when
 nobody has the page open. Time disturbed is sampled once a minute, so it is accurate to about a minute per event.
+
+## Continuous deployment (GitHub Actions)
+Pull requests run the tests and a container build. When `main` changes, `.github/workflows/ci-cd.yml`
+tests, builds one image, deploys it to both Cloud Run services, smoke-tests them and rolls back
+automatically if a check fails. Authentication is keyless (Workload Identity Federation) and limited to
+this repository's `main` branch. Set it up once with `deploy/gcp_github_cicd.sh`, then store the four
+values it prints as repository secrets (`GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`).
