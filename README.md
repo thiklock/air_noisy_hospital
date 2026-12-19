@@ -117,3 +117,10 @@ crawler / link preview, script, deploy check (our own smoke test), browser, you 
 (`flightnoise` for the private site), `--json`, and mark your own addresses with `--mine` or `FLIGHTNOISE_MY_IPS`.
 The groups are heuristics. Cloud Run keeps request logs for 30 days by default; the app also writes JSON security events
 (`not_found`, `bad_method`, `scanner_probe`, `rate_limited`) that the alert policies watch.
+
+## Search engines
+The public home page is indexable: it has a Portuguese title and description, Open Graph tags, visible intro text in the
+HTML (so crawlers need no JavaScript) and `X-Robots-Tag: index, follow`. Every other response (the JSON feeds, errors,
+`robots.txt`, and everything on the private site) carries `X-Robots-Tag: noindex, nofollow`. `/robots.txt` allows `/` and
+disallows `/mark`, `/history` and `/tick`; the private site's `robots.txt` disallows everything. To speed up discovery,
+add the site in Google Search Console and Bing Webmaster Tools and request indexing of the home page.
