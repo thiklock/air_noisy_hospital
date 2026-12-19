@@ -208,7 +208,7 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <script>
 const HOME=__HOME__;
 const I=__I18N__;
-let L='en';try{const v=localStorage.getItem('lang');L=v=='en'||v=='pt'?v:((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en')}catch(e){}
+let L='en';try{const v=localStorage.getItem('lang');L=v=='en'||v=='pt'?v:'pt'}catch(e){}
 const T=k=>(I.ui[L][k]??I.ui.en[k]??k);
 const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k]:I.lim[k]!==undefined?I.lim[k]:m));
 const fromV=v=>I.compass[L][v]||v;
