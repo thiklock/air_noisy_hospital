@@ -95,7 +95,7 @@ def build_report(cfg, demo: bool, t0: float, note: str = "", heard: bool = True,
         nearest = next((r for r in rows if r[0].ac.icao.lower() == icao), None)
     else:
         nearest = min(rows, key=lambda r: r[0].dist_now_m, default=None)
-    rec = {"ts": datetime.now().isoformat(timespec="seconds"), "noisy": heard, "heard": heard, "source": "user",
+    rec = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "noisy": heard, "heard": heard, "source": "user",
            "note": note, "aircraft": None}
     if nearest:
         p, lvl, sev = nearest
@@ -163,7 +163,7 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <h2>Flights near home <small id=t></small></h2><div id=ban></div><table id=tb></table>
 <div id=marks><button id=mk style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔊 I hear it (mark noisy)</button>
 <button id=mq style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0">🔇 I can't hear it</button> <span id=mm></span>
-<div style="font-size:.8rem;color:#888">Marks the plane selected in the table (or the nearest one). Saved privately.</div></div>
+<div style="font-size:.8rem;color:#888">Marks the plane selected in the table (or the nearest one). Saved privately. <a href="/history">View history</a></div></div>
 <h3>Where it is relative to you</h3>
 <div id=map><svg id=sv width=560 height=560 viewBox="0 0 560 560"><g id=tl></g><g id=dy></g></svg><div id=card>Click a flight.</div></div>
 <footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
@@ -238,7 +238,7 @@ go();setInterval(go,5000)
 
 def serve(cfg, demo: bool, port: int, host: str = "127.0.0.1") -> int:
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    from .web import MIN_PASSWORD, App, make_saver
+    from .web import MIN_PASSWORD, App, make_loader, make_saver
     pw = os.environ.get("APP_PASSWORD") or None
     local = host in ("127.0.0.1", "localhost", "::1")
     public = os.environ.get("FLIGHTNOISE_MODE") == "public"   # read-only, no password, no storage
@@ -251,7 +251,8 @@ def serve(cfg, demo: bool, port: int, host: str = "127.0.0.1") -> int:
     if pw and len(pw) < MIN_PASSWORD:
         print(f"Refusing to start: APP_PASSWORD must be at least {MIN_PASSWORD} characters.", file=sys.stderr)
         return 2
-    app = App(cfg, demo, pw, None if public else make_saver(demo), public=public)
+    app = App(cfg, demo, pw, None if public else make_saver(demo), public=public,
+              loader=None if public else make_loader(demo))
 
     class H(BaseHTTPRequestHandler):
         timeout = 10                 # drop slow or stalled connections (slowloris)

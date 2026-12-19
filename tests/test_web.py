@@ -98,3 +98,51 @@ class PublicAndHeard(unittest.TestCase):
         st = a.respond("POST", "/mark", {**AUTH, "x-mark": "1", "x-icao": "zz'; drop"})[0]
         self.assertEqual(st, 400)
         self.assertEqual(saved, [])
+
+
+class History(unittest.TestCase):
+    def app(self, rows, public=False):
+        cfg = load_config(None)
+        cfg["home"].update(lat=-27.5894, lon=-48.5870)
+        return App(cfg, demo=True, password=None if public else "pw", public=public, loader=lambda: rows)
+
+    def test_history_json_and_page(self):
+        rows = [{"ts": "2026-12-19T10:00:00+00:00", "heard": False, "aircraft": {"flight": "GLO1", "est_now_dba": 40}}]
+        a = self.app(rows)
+        st, _, body = a.respond("GET", "/history.json", AUTH)
+        self.assertEqual((st, json.loads(body)), (200, rows))
+        st, h, page = a.respond("GET", "/history", AUTH)
+        self.assertEqual(st, 200)
+        self.assertIn(b"Marks history", page)
+        self.assertIn("nonce-", h["Content-Security-Policy"])
+
+    def test_history_needs_login(self):
+        a = self.app([])
+        self.assertEqual(a.respond("GET", "/history.json", {})[0], 401)
+        self.assertEqual(a.respond("GET", "/history", {})[0], 401)
+
+    def test_history_hidden_on_public_site(self):
+        a = self.app([{"ts": "x"}], public=True)
+        self.assertEqual(a.respond("GET", "/history.json", {}, "8.8.8.8")[0], 404)
+        self.assertEqual(a.respond("GET", "/history", {}, "8.8.8.8")[0], 404)
+
+    def test_history_failure_is_generic(self):
+        cfg = load_config(None)
+
+        def boom():
+            raise RuntimeError("secret internal detail")
+        a = App(cfg, demo=True, password=None, loader=boom)
+        st, _, body = a.respond("GET", "/history.json", {})
+        self.assertEqual(st, 500)
+        self.assertNotIn(b"secret internal detail", body)
+
+    def test_file_loader_sorts_newest_first(self):
+        import os, tempfile
+        from flightnoise.web import file_loader
+        d = tempfile.mkdtemp(); old = os.getcwd(); os.chdir(d)
+        try:
+            open("reports.demo.jsonl", "w").write(
+                '{"ts":"2026-01-01T00:00:00"}\nnot json\n{"ts":"2026-03-01T00:00:00"}\n')
+            self.assertEqual([r["ts"][:7] for r in file_loader(True)()], ["2026-03", "2026-01"])
+        finally:
+            os.chdir(old)
