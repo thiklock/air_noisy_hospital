@@ -107,7 +107,7 @@ UI: dict[str, dict[str, str]] = {
         "intro": "Live monitoring of aircraft noise over Hospital Florianópolis (Canto): flights within {radius} km, estimated noise level in dBA, hours disturbed, and a glossary for every term. Public ADS-B data from adsb.fi.", "today": "Today at the hospital", "within": "within {radius} km",
         "audible": "audible: est. {aud} dBA or more", "detected": "Flights detected",
         "disturbed": "Flights that disturbed", "loudest": "Loudest", "time": "Time disturbed",
-        "hours": "hours of the day, 00 to 23 (red = disturbed)", "hearingNow": "HEARING NOW:",
+        "hours": "hours of the day, 00 to 23 (red = disturbed)", "hourDist": "%m min disturbed", "hourQuiet": "no disturbance", "hearingNow": "HEARING NOW:",
         "where": "Where it is relative to you", "click": "Click a flight.", "none": "No aircraft on a pass.",
         "hear": "🔊 I hear it (mark noisy)", "cant": "🔇 I can't hear it",
         "marksNote": "Marks the plane selected in the table (or the nearest one). Saved privately.",
@@ -125,7 +125,7 @@ UI: dict[str, dict[str, str]] = {
         "intro": "Monitoramento em tempo real do ruído de aeronaves sobre o Hospital Florianópolis (Canto): voos num raio de {radius} km, nível de ruído estimado em dBA, horas de incômodo e um glossário de cada termo. Dados públicos de ADS-B (adsb.fi).", "today": "Hoje no hospital", "within": "dentro de {radius} km",
         "audible": "audível: est. {aud} dBA ou mais", "detected": "Voos detectados",
         "disturbed": "Voos que incomodaram", "loudest": "Mais alto", "time": "Tempo incomodado",
-        "hours": "horas do dia, 00 a 23 (vermelho = incomodou)", "hearingNow": "AUDÍVEL AGORA:",
+        "hours": "horas do dia, 00 a 23 (vermelho = incomodou)", "hourDist": "%m min de incômodo", "hourQuiet": "sem incômodo", "hearingNow": "AUDÍVEL AGORA:",
         "where": "Onde está em relação a você", "click": "Clique em um voo.", "none": "Nenhuma aeronave em passagem.",
         "hear": "🔊 Eu ouço (marcar ruído)", "cant": "🔇 Eu não ouço",
         "marksNote": "Marca o avião selecionado na tabela (ou o mais próximo). Salvo de forma privada.",
@@ -153,7 +153,93 @@ def bundle(cfg: dict) -> str:
     return json.dumps(data, ensure_ascii=True).replace("</", "<\\/")
 
 
-def seo(cfg: dict) -> dict:
-    """Server-rendered texts (Portuguese, the default) so search engines see real content without running scripts."""
-    pt = UI["pt"]
-    return {"title": pt["title"], "intro": pt["intro"].replace("{radius}", str(cfg["source"]["radius_km"]))}
+def seo(cfg: dict, lang: str = "pt") -> dict:
+    """Server-rendered texts so search engines see real content without running scripts (pt-BR default, /en for English)."""
+    u = UI[lang]
+    return {"title": u["title"], "intro": u["intro"].replace("{radius}", str(cfg["source"]["radius_km"])),
+            "desc": meta_desc(cfg, lang)}
+
+
+# ---- Search-engine facing text: short meta description, FAQ and the glossary rendered as plain HTML ----
+META_DESC = {
+    "pt": "Monitor em tempo real do ruído de aviões e helicópteros sobre o Hospital Florianópolis (Canto): voos num raio de {radius} km, dBA estimado e horas de incômodo.",
+    "en": "Live monitor of aircraft and helicopter noise over Hospital Florianópolis (Canto): flights within {radius} km, estimated dBA and hours disturbed.",
+}
+ABOUT_H = {"pt": ("Perguntas frequentes sobre o ruído de aeronaves", "Glossário dos termos da tabela"),
+           "en": ("Frequently asked questions about aircraft noise", "Glossary of the table terms")}
+FAQ = {
+    "pt": [
+        ("O que é este monitor de ruído de aeronaves?",
+         "É uma página que acompanha, em tempo real, os aviões e helicópteros que passam a até {radius} km do Hospital Florianópolis (Canto), em Florianópolis (SC). "
+         "Para cada aeronave ela mostra a distância, o ponto de maior aproximação e uma estimativa do ruído em dBA, e resume o dia: quantos voos incomodaram e por quanto tempo."),
+        ("De onde vêm os dados dos voos?",
+         "De dados públicos de ADS-B do serviço adsb.fi. Só aparecem aeronaves que transmitem o sinal ADS-B, e as posições podem ter alguns segundos de atraso."),
+        ("O nível de ruído mostrado é uma medição?",
+         "Não. É uma estimativa: parte do nível típico da classe da aeronave a 300 m e ajusta pela menor distância prevista até o hospital e pela absorção do ar. "
+         "Não há microfone. Serve para comparar voos e horários, não como laudo técnico."),
+        ("Quando um voo é considerado incômodo?",
+         "Quando o nível estimado no hospital chega a {aud} dBA ou mais, nível em que uma aeronave pode ser ouvida ao ar livre. "
+         "A gravidade é classificada em silencioso (abaixo de {lo} dBA), perceptível ({lo} a {hi} dBA) e alto ({hi} dBA ou mais)."),
+        ("Como reclamar do barulho de aeronaves?",
+         "Em geral a reclamação começa no operador do aeroporto, que deve atender as queixas de ruído; também é possível registrar na ouvidoria da ANAC pela plataforma Fala.BR. "
+         "O DECEA define as rotas de voo. Anote data, hora, número do voo, companhia e nível estimado. Isto não é aconselhamento jurídico: consulte os textos oficiais."),
+        ("O site coleta dados pessoais?",
+         "A versão pública é somente leitura e não pede cadastro. O Google Analytics só é carregado se você aceitar o aviso de cookies."),
+    ],
+    "en": [
+        ("What is this aircraft noise monitor?",
+         "A page that follows, in real time, the aircraft and helicopters passing within {radius} km of Hospital Florianópolis (Canto), in Florianópolis, Brazil. "
+         "For each aircraft it shows the distance, the closest point of approach and an estimated noise level in dBA, and it summarises the day: how many flights disturbed and for how long."),
+        ("Where does the flight data come from?",
+         "From public ADS-B data from adsb.fi. Only aircraft that broadcast ADS-B are shown, and positions can be a few seconds old."),
+        ("Is the noise level a measurement?",
+         "No. It is an estimate: it starts from the typical level of the aircraft class at 300 m and adjusts for the predicted closest distance to the hospital and for air absorption. "
+         "There is no microphone. Use it to compare flights and times of day, not as a technical report."),
+        ("When is a flight counted as disturbing?",
+         "When its estimated level at the hospital reaches {aud} dBA or more, the level at which an aircraft can be heard outdoors. "
+         "Severity is rated quiet (under {lo} dBA), noticeable ({lo} to {hi} dBA) and loud ({hi} dBA or more)."),
+        ("How do I complain about aircraft noise?",
+         "Usually the complaint starts with the airport operator, which must handle noise complaints; you can also file it with ANAC's ombudsman on the Fala.BR platform. "
+         "DECEA sets the flight routes. Note the date, time, flight number, airline and estimated level. This is not legal advice: check the official texts."),
+        ("Does the site collect personal data?",
+         "The public version is read-only and asks for no sign-up. Google Analytics only loads if you accept the cookie notice."),
+    ],
+}
+GLOSSARY_PUBLIC = ("flight", "airline", "type", "class", "from", "now_km", "cpa_m", "in_s", "agl_m", "dba", "severity",
+                   "hearing", "adsb", "radius", "detected", "disturbed", "loudest", "time", "hours")
+
+
+def _lim(cfg: dict) -> dict:
+    a = cfg["alert"]
+    g = lambda v: f"{v:g}"  # noqa: E731  (50.0 -> 50)
+    return {"aud": g(a["audible_dba"]), "lo": g(a["noticeable_dba"]), "hi": g(a["loud_dba"]), "radius": g(cfg["source"]["radius_km"])}
+
+
+def _fill(text: str, lim: dict) -> str:
+    for k, v in lim.items():
+        text = text.replace("{" + k + "}", str(v))
+    return text
+
+
+def meta_desc(cfg: dict, lang: str) -> str:
+    return _fill(META_DESC[lang], _lim(cfg))
+
+
+def faq(cfg: dict, lang: str) -> list[tuple[str, str]]:
+    lim = _lim(cfg)
+    return [(q, _fill(a, lim)) for q, a in FAQ[lang]]
+
+
+def article_html(cfg: dict, lang: str) -> str:
+    """Plain, script-free HTML of the FAQ and glossary, so search engines can index what the page explains."""
+    from html import escape
+    lim, (h_faq, h_gl) = _lim(cfg), ABOUT_H[lang]
+    out = [f'<section id=about lang="{"pt-BR" if lang == "pt" else "en"}"><h2>{escape(h_faq)}</h2>']
+    for q, a in faq(cfg, lang):
+        out.append(f"<h3>{escape(q)}</h3><p>{escape(a)}</p>")
+    out.append(f"<h2>{escape(h_gl)}</h2><dl>")
+    for k in GLOSSARY_PUBLIC:
+        t, d = GLOSSARY[k][lang]
+        out.append(f"<dt>{escape(_fill(t, lim))}</dt><dd>{escape(_fill(d, lim))}</dd>")
+    out.append("</dl></section>")
+    return "".join(out)

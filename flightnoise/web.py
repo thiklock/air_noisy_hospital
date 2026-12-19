@@ -17,7 +17,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import cli, glossary, stats as statsmod
+from . import cli, glossary, seo, stats as statsmod
 
 USER = "flight"
 MIN_PASSWORD = 16
@@ -28,6 +28,9 @@ SCANNER = re.compile(
     r"/actuator|/console|/vendor|/etc/passwd|\.\./|%2e%2e|/shell|/boaform|/solr|/jenkins|\.bak|\.sql)", re.I)
 
 
+STATIC_DIR = Path(__file__).parent / "static"
+STATIC_FILES = {"/og.png": ("og.png", "image/png"), "/favicon.ico": ("favicon.ico", "image/x-icon"),
+                "/icon-192.png": ("icon-192.png", "image/png")}
 GA_ID = re.compile(r"^G-[A-Z0-9]{4,14}$")   # Google Analytics 4 measurement id
 
 
@@ -146,6 +149,7 @@ class App:
         self.cfg, self.demo, self.password, self.saver = cfg, demo, password, saver
         ga = ga_id if ga_id is not None else os.environ.get("FLIGHTNOISE_GA_ID", "")
         self.ga_id = ga if public and GA_ID.match(ga or "") else None   # analytics only ever on the public page
+        self.base = seo.clean_base(os.environ.get("FLIGHTNOISE_PUBLIC_URL")) if public else None   # absolute URLs for SEO tags
         self.public, self.rate, self.loader = public, RateLimit(), loader
         self.stats, self.stats_write, self._last_rec, self._stats_cache = stats, stats_write, 0.0, (0.0, None)
         self.throttle, self.clock = throttle or Throttle(), clock
@@ -252,12 +256,16 @@ class App:
             if now - self._seen_ok.get(ip, 0) > 1800:
                 self._seen_ok[ip] = now
                 log("NOTICE", "auth_ok", **ctx)
-        if method == "GET" and path == "/":
+        if method == "GET" and path in ("/", "/en"):
             nonce = secrets.token_urlsafe(16)
-            home = {**self.cfg["home"], "map": self.cfg["ui"]["map"], "readonly": self.public, "ga": self.ga_id}
-            seo = glossary.seo(self.cfg)
-            page = cli.PAGE.replace("__TITLE__", html.escape(seo["title"], quote=True)) \
-                .replace("__DESC__", html.escape(seo["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
+            lang = "en" if path == "/en" else "pt"
+            home = {**self.cfg["home"], "map": self.cfg["ui"]["map"], "readonly": self.public, "ga": self.ga_id, "lang": lang}
+            texts = glossary.seo(self.cfg, lang)
+            page = cli.PAGE.replace("__HEAD__", seo.head(self.cfg, lang, self.base, self.public, seo.today_utc(now))) \
+                .replace("__ARTICLE__", glossary.article_html(self.cfg, lang) if self.public else "") \
+                .replace("__LANG__", "pt-BR" if lang == "pt" else "en") \
+                .replace("__TITLE__", html.escape(texts["title"], quote=True)) \
+                .replace("__DESC__", html.escape(texts["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
                 .replace("<script>", f'<script nonce="{nonce}">')
             if self.public:   # the public page carries no marking UI at all
                 page = re.sub(r"<div id=marks>.*?</div>\s*</div>", "", page, flags=re.S)
@@ -266,7 +274,19 @@ class App:
         if method == "GET" and path == "/robots.txt":
             body = ("User-agent: *\nAllow: /\nDisallow: /mark\nDisallow: /history\nDisallow: /tick\n" if self.public
                     else "User-agent: *\nDisallow: /\n")
+            if self.base:
+                body += f"\nSitemap: {self.base}/sitemap.xml\n"
             return self._r(200, body, "text/plain; charset=utf-8")
+        if method == "GET" and path == "/sitemap.xml" and self.base:
+            return self._r(200, seo.sitemap(self.base, seo.today_utc(now)), "application/xml; charset=utf-8",
+                           {"X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=3600"})
+        if method == "GET" and path in STATIC_FILES and self.public:
+            name, ctype = STATIC_FILES[path]
+            try:
+                data = (STATIC_DIR / name).read_bytes()
+            except OSError:
+                return self._r(404, json.dumps({"error": "not found"}))
+            return self._r(200, data, ctype, {"Cache-Control": "public, max-age=86400", "Cross-Origin-Resource-Policy": "cross-origin"})
         if method == "GET" and path == "/history" and not self.public:
             nonce = secrets.token_urlsafe(16)
             page = HISTORY_PAGE.replace("<style>", f'<style nonce="{nonce}">').replace("<script>", f'<script nonce="{nonce}">')

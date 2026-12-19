@@ -22,6 +22,18 @@ python3 -m unittest discover -s tests -t .
 Live queries send your coordinates (rounded to 4 decimals) to the chosen ADS-B provider.
 Nothing is geocoded, and the address itself is never stored.
 
+### Search engine optimisation (public site)
+Set `FLIGHTNOISE_PUBLIC_URL=https://your.domain` on the **public** service to switch on the absolute-URL tags: canonical,
+`hreflang` (pt-BR at `/`, English at `/en`), Open Graph / Twitter card with `/og.png`, JSON-LD (WebSite, WebPage, FAQPage),
+`/sitemap.xml` and the `Sitemap:` line in `/robots.txt`. The URL only comes from this setting, never from request headers.
+The FAQ and glossary are rendered as plain HTML (`glossary.article_html`) so they can be indexed without running scripts.
+Images are regenerated with `python3 deploy/make_assets.py` (needs Pillow). The private service stays `noindex`.
+
+### Crawler behaviour
+`python3 deploy/visitors_report.py --crawlers [--days 30]` shows, per crawler (Googlebot, Bingbot, AI bots, link previews...):
+whether its identity is real (reverse + forward DNS), requests per day, which paths it fetches, status codes, whether it
+read `robots.txt` and whether it ignores it. Cloud Run keeps request logs 30 days, so run it at least monthly.
+
 ### Google Analytics (optional, public site only)
 Set `FLIGHTNOISE_GA_ID=G-XXXXXXXXXX` on the **public** service to enable it. It is off by default and never active on the
 private service. A banner asks visitors (PT/EN) and the Google script loads only after "Accept" (choice kept in

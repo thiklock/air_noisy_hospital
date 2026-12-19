@@ -149,11 +149,8 @@ def rows_json(rows) -> list[dict]:
     } for p, lvl, sev in rows]
 
 
-PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>__TITLE__</title>
-<meta name=description content="__DESC__"><meta name=robots content="index,follow,max-image-preview:large">
-<meta property=og:type content=website><meta property=og:title content="__TITLE__"><meta property=og:description content="__DESC__">
-<meta property=og:locale content=pt_BR><meta property=og:locale:alternate content=en_US><meta name=twitter:card content=summary>
-<style>body{font:15px system-ui;margin:2rem;max-width:900px}table{border-collapse:collapse;width:100%}
+PAGE = """<!doctype html><html lang=__LANG__><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>__TITLE__</title>
+__HEAD__<style>body{font:15px system-ui;margin:2rem;max-width:900px}table{border-collapse:collapse;width:100%}
 td,th{padding:.4rem .6rem;text-align:right;border-bottom:1px solid #8884}td:first-child,th:first-child{text-align:left}
 tr{cursor:pointer}tr.sel td{outline:2px solid #3b82f6;outline-offset:-2px}
 .loud{background:#e5484d33}.noticeable{background:#f5a62333}#t{color:#888}
@@ -165,7 +162,7 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 #dash{background:#0b1220;color:#e6edf7;border-radius:10px;padding:.7rem .9rem;margin:0 0 1rem;font-size:14px;max-width:420px}
 #dash summary{font-weight:700;cursor:pointer}#dash .r{display:flex;justify-content:space-between;gap:1rem;padding:.25rem 0;border-bottom:1px solid #ffffff22}
 #dash .r b{font-size:1.15rem}#dash small{color:#9fb0c8}#hrs{display:flex;align-items:flex-end;gap:2px;height:36px;margin-top:.5rem}
-#hrs i{flex:1;background:#2b3a52;min-height:2px;border-radius:1px}#hrs i.on{background:#e5484d}
+#hrs i{flex:1;position:relative;height:100%;cursor:default}#hrs i::after{content:'';position:absolute;left:0;right:0;bottom:0;height:var(--h);min-height:2px;background:#2b3a52;border-radius:1px}#hrs i.on::after{background:#e5484d}#hrs i:hover::after{outline:1px solid #fff}
 @media(min-width:1200px){#dash{position:fixed;top:1rem;right:1rem;width:250px;margin:0}}
 #tb{display:block;overflow-x:auto}@media(max-width:700px){body{margin:1rem}}
 #bar{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;font-size:13px;color:#888;margin-bottom:.4rem}
@@ -189,13 +186,13 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <div class=r><span class=g data-g=time data-k=time></span><b id=dh>-</b></div>
 <div id=hrs></div><small class=g data-g=hours data-k=hours></small></details>
 <div id=bar><span data-k=help></span><span><span data-k=language></span>: <button id=l_en type=button>EN</button> <button id=l_pt type=button>PT-BR</button></span><button id=c_open type=button data-k=cookies hidden></button></div>
-<h2><span data-k=title>__TITLE__</span> <small id=t></small></h2><p id=intro data-k=intro style="color:#888;max-width:760px;margin:.2rem 0 1rem">__DESC__</p><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
+<h1 style="font-size:1.5em;margin:.83em 0"><span data-k=title>__TITLE__</span> <small id=t></small></h1><p id=intro data-k=intro style="color:#888;max-width:760px;margin:.2rem 0 1rem">__DESC__</p><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
 <div id=marks><button id=mk data-g=heard data-k=hear style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button>
 <button id=mq data-g=quiet data-k=cant style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button> <span id=mm></span>
 <div style="font-size:.8rem;color:#888"><span data-k=marksNote></span> <a href="/history" data-k=history></a></div></div>
 <h3 data-k=where></h3>
 <div id=map><svg id=sv width=560 height=560 viewBox="0 0 560 560"><g id=tl></g><g id=dy></g></svg><div id=card></div></div>
-<footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
+__ARTICLE__<footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
 <details id=law><summary data-k=law></summary>
 <p><small>Not legal advice. Summary of public sources; check the official texts before filing.</small></p>
 <b>Legislation</b>
@@ -216,23 +213,29 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <script>
 const HOME=__HOME__;
 const I=__I18N__;
-let L='en';try{const v=localStorage.getItem('lang');L=v=='en'||v=='pt'?v:'pt'}catch(e){}
+let L=HOME.lang||'pt';try{if(location.pathname=='/'&&localStorage.getItem('lang')=='en')location.replace('/en')}catch(e){}
 const T=k=>(I.ui[L][k]??I.ui.en[k]??k);
 const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k]:I.lim[k]!==undefined?I.lim[k]:m));
 const fromV=v=>I.compass[L][v]||v;
 const sevV=v=>I.ui[L][v+'W']||v;
 const tip=document.getElementById('tip');
-function showTip(el){const g=I.g[el.dataset.g];if(!g)return;const x=g[L];
+function place(el){const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.min(Math.max(8,r.left),Math.max(8,innerWidth-w-8))+'px';
+ let top=r.bottom+8;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-8);tip.style.top=top+'px'}
+function showHour(el){const h=+el.dataset.h,m=+el.dataset.m,p=n=>String(n).padStart(2,'0');
+ const b=document.createElement('b');b.textContent=p(h)+':00 – '+p(h)+':59';const d=document.createElement('span');d.textContent=m>0?T('hourDist').replace('%m',m):T('hourQuiet');
+ tip.textContent='';tip.append(b,d);tip.hidden=false;place(el)}
+function showTip(el){if(el.dataset.h!==undefined)return showHour(el);const g=I.g[el.dataset.g];if(!g)return;const x=g[L];
  const b=document.createElement('b');b.textContent=x.t;const d=document.createElement('span');d.textContent=fill(x.d);
  tip.textContent='';tip.append(b,d);tip.hidden=false;
  const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
  tip.style.left=Math.min(Math.max(8,r.left),Math.max(8,innerWidth-w-8))+'px';
  let top=r.bottom+8;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-8);tip.style.top=top+'px'}
 const hideTip=()=>{tip.hidden=true};
-document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()});
-document.addEventListener('focusin',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()});
+document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('[data-g],[data-h]');g?showTip(g):hideTip()});
+document.addEventListener('focusin',e=>{const g=e.target.closest&&e.target.closest('[data-g],[data-h]');g?showTip(g):hideTip()});
 document.addEventListener('focusout',hideTip);
-document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()},true);
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-g],[data-h]');g?showTip(g):hideTip()},true);
 document.addEventListener('keydown',e=>{if(e.key=='Escape')hideTip()});
 addEventListener('scroll',hideTip,{passive:true});
 function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';document.title=T('title');
@@ -241,7 +244,7 @@ function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';document.tit
  l_en.setAttribute('aria-pressed',L=='en');l_pt.setAttribute('aria-pressed',L=='pt');
  const c=['flight','airline','type','class','from','now_km','cpa_m','in_s','agl_m','dba','severity'];
  th.innerHTML='<tr>'+c.map(x=>'<th><span class=g tabindex=0 data-g="'+x+'">'+esc(T('col_'+x))+'</span></th>').join('')+'<th><span class=g tabindex=0 data-g=route>'+esc(T('map'))+'</span></th></tr>'}
-function setLang(l){L=l;try{localStorage.setItem('lang',l)}catch(e){}hideTip();apply();go();stats()}
+function setLang(l){try{localStorage.setItem('lang',l)}catch(e){}if(l!=L){location.href=l=='en'?'/en':'/';return}hideTip();apply();go();stats()}
 
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let R=[],sel=null,photo={},lastT=null;
@@ -304,7 +307,7 @@ async function stats(){try{const S=await (await fetch('/stats.json')).json();
  dd.textContent=S.day;dr.textContent=fill(T('within'),{radius:S.radius_km});da.textContent=fill(T('audible'),{aud:S.audible_dba});
  dn.textContent=S.detected;dx.textContent=S.disturbed;dm.textContent=S.max_dba==null?'-':Math.round(S.max_dba)+' dBA';dl.textContent=S.max_flight?S.max_flight:'';
  dh.textContent=fh(S.disturbed_min);const mx=Math.max(1,...S.hours_min);
- hrs.innerHTML=S.hours_min.map((m,i)=>'<i class="'+(m>0?'on':'')+'" style="height:'+Math.max(6,Math.round(100*m/mx))+'%" title="'+String(i).padStart(2,'0')+'h: '+Math.round(m)+' min"></i>').join('')}catch(e){}}
+ hrs.innerHTML=S.hours_min.map((m,i)=>'<i class="'+(m>0?'on':'')+'" style="--h:'+Math.max(6,Math.round(100*m/mx))+'%" data-h="'+i+'" data-m="'+Math.round(m)+'"></i>').join('')}catch(e){}}
 stats();setTimeout(stats,4000);setInterval(stats,60000);
 tb.onclick=e=>{const r=e.target.closest('tr[data-i]');if(r&&e.target.tagName!='A'){sel=r.dataset.i;go()}};
 go();setInterval(go,5000)
