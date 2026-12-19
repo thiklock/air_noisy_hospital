@@ -147,6 +147,8 @@ Run from the project folder (`flight_noise/`), not from its parent.
 3. **Automatic deploys:** every push to `main` runs `.github/workflows/ci-cd.yml` (see below).
 4. Manual redeploy of either service: `gcloud run deploy <service> --source .` (settings are kept).
 
+- Glossary tooltips and EN / PT-BR switch: texts in `flightnoise/glossary.py`, behaviour in the `PAGE` script in `flightnoise/cli.py`.
+
 ## CI/CD (GitHub Actions)
 - `pull_request`: unit tests + container build. `push` to `main`: tests, build and push one image to
   Artifact Registry, deploy **both** services with that image, smoke test, automatic rollback on failure.
