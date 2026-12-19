@@ -2,7 +2,7 @@
 # Deploy the flightnoise container image to AWS Lambda (Function URL) + ECR + DynamoDB.
 # Cost: ~$0 (Lambda/DynamoDB always-free tier; ECR image storage is a few cents a month).
 # Requires: Docker, AWS CLI v2 configured (aws configure), python3, an x86_64 machine.
-# Usage: APP_PASSWORD='choose-a-strong-one' ./deploy/deploy.sh      (omit to auto-generate one)
+# Usage: APP_PASSWORD='choose-a-strong-one' ./deploy/aws_deploy.sh      (omit to auto-generate one)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,7 +23,7 @@ aws ecr describe-repositories --repository-names "$NAME" >/dev/null 2>&1 || \
 aws ecr put-lifecycle-policy --repository-name "$NAME" --lifecycle-policy-text \
   '{"rules":[{"rulePriority":1,"description":"keep last 2","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":2},"action":{"type":"expire"}}]}' >/dev/null
 aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
-docker build --target lambda --provenance=false -t "$IMAGE" . 2>/dev/null || docker build --target lambda -t "$IMAGE" .
+docker build -f deploy/Dockerfile.lambda --provenance=false -t "$IMAGE" . 2>/dev/null || docker build -f deploy/Dockerfile.lambda -t "$IMAGE" .
 docker push "$IMAGE" >/dev/null
 
 # 2. DynamoDB table for "noisy" reports (on-demand)

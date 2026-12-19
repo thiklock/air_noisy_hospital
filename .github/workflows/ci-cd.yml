@@ -1,0 +1,109 @@
+# Test on every pull request; test and deploy to Cloud Run whenever `main` changes.
+# Auth is keyless (Workload Identity Federation): no service-account key exists anywhere.
+# One-time setup of the Google side: deploy/gcp_github_cicd.sh. Required repository secrets:
+# GCP_PROJECT_ID, GCP_PROJECT_NUMBER, GCP_WIF_PROVIDER, GCP_DEPLOY_SA.
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # never cancel a deploy half way
+
+env:
+  REGION: us-central1
+  PUBLIC_SERVICE: flightnoise-public
+  PRIVATE_SERVICE: flightnoise
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: Container builds
+        run: docker build -t flightnoise:ci .
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      id-token: write          # lets this job request a short-lived Google token for the deployer account
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mask identifiers in logs
+        run: echo "::add-mask::${{ secrets.GCP_PROJECT_NUMBER }}"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push image
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          IMAGE="$REGION-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/cloud-run-source-deploy/flightnoise:${GITHUB_SHA}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE" > /dev/null
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Remember current revisions (for rollback)
+        run: |
+          for s in "$PUBLIC_SERVICE" "$PRIVATE_SERVICE"; do
+            rev=$(gcloud run services describe "$s" --region "$REGION" --format='value(status.latestReadyRevisionName)')
+            echo "PREV_${s//-/_}=$rev" >> "$GITHUB_ENV"
+          done
+
+      - name: Deploy both services (existing settings, secrets and sign-in are kept)
+        run: |
+          for s in "$PUBLIC_SERVICE" "$PRIVATE_SERVICE"; do
+            gcloud run deploy "$s" --image "$IMAGE" --region "$REGION" --quiet > /dev/null
+            echo "deployed $s"
+          done
+
+      - name: Smoke test
+        run: |
+          fail=0
+          PUB=$(gcloud run services describe "$PUBLIC_SERVICE" --region "$REGION" --format='value(status.url)')
+          PRIV=$(gcloud run services describe "$PRIVATE_SERVICE" --region "$REGION" --format='value(status.url)')
+          echo "::add-mask::$PUB"; echo "::add-mask::$PRIV"
+          code() { curl -s -o /dev/null -m 30 -w '%{http_code}' "$@"; }
+          check() { if [ "$2" = "$3" ]; then echo "ok   $1 ($3)"; else echo "FAIL $1: expected $2, got $3"; fail=1; fi; }
+          check "public page"              200 "$(code "$PUB/")"
+          check "public api"               200 "$(code "$PUB/api")"
+          check "public stats"             200 "$(code "$PUB/stats.json")"
+          check "public history hidden"    404 "$(code "$PUB/history")"
+          check "public cannot write"      405 "$(code -X POST -H 'X-Mark: 1' "$PUB/mark")"
+          check "private asks for sign-in" 302 "$(code "$PRIV/")"
+          if curl -s -m 30 "$PUB/" | grep -q 'id=mk'; then echo "FAIL mark buttons leaked into the public page"; fail=1; fi
+          exit $fail
+
+      - name: Roll back on failure
+        if: failure()
+        run: |
+          for s in "$PUBLIC_SERVICE" "$PRIVATE_SERVICE"; do
+            var="PREV_${s//-/_}"; prev="${!var:-}"
+            if [ -n "$prev" ]; then
+              gcloud run services update-traffic "$s" --region "$REGION" --to-revisions "$prev=100" --quiet > /dev/null
+              echo "rolled $s back to its previous revision"
+            fi
+          done

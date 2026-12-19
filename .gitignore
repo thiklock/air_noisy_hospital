@@ -4,3 +4,10 @@ flights.jsonl
 build/
 __pycache__/
 *.pyc
+
+# daily stats written at runtime (local and demo)
+stats/
+stats.demo/
+
+# private operations notes (IDs, URLs, DNS): never commit
+docs/*.private.md
