@@ -227,7 +227,7 @@ document.addEventListener('focusout',hideTip);
 document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-g]');g?showTip(g):hideTip()},true);
 document.addEventListener('keydown',e=>{if(e.key=='Escape')hideTip()});
 addEventListener('scroll',hideTip,{passive:true});
-function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';
+function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';document.title=T('title');
  document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=fill(T(e.dataset.k))});
  document.querySelectorAll('.g').forEach(e=>{e.tabIndex=0});
  l_en.setAttribute('aria-pressed',L=='en');l_pt.setAttribute('aria-pressed',L=='pt');
