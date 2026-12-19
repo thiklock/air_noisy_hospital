@@ -82,3 +82,15 @@ Deploy the public one with:
     gcloud run deploy flightnoise-public --source . --region us-central1 --allow-unauthenticated --no-iap \
       --service-account flightnoise-public-sa@PROJECT.iam.gserviceaccount.com --max-instances 2 \
       --set-env-vars FLIGHTNOISE_MODE=public,HOME_LAT=...,HOME_LON=...
+
+## Daily stats panel
+
+A side panel ("Today at the hospital") shows, for the current day (Florianópolis time, UTC-3): flights detected within the
+radius, flights that were audible (estimated dBA at the hospital >= `audible_dba`), the loudest one, and the time disturbed
+(total plus an hour-by-hour strip). It is open on desktop and collapsed on phones.
+
+The server is stateless, so the tally is stored: `stats/` files locally, or one small Cloud Storage object per day
+(`STATS_STORE=gcs`, `STATS_BUCKET=...`) in production, updated with compare-and-swap. Only the public service writes
+(`flightnoise-public-sa` has `objectUser` on that one bucket); the private service only reads (`objectViewer`).
+Cloud Scheduler job `flightnoise-tick` calls `GET /tick` on the public service every minute so the day keeps counting when
+nobody has the page open. Time disturbed is sampled once a minute, so it is accurate to about a minute per event.

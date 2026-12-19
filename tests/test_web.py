@@ -146,3 +146,78 @@ class History(unittest.TestCase):
             self.assertEqual([r["ts"][:7] for r in file_loader(True)()], ["2026-03", "2026-01"])
         finally:
             os.chdir(old)
+
+
+class Stats(unittest.TestCase):
+    def mk(self):
+        from flightnoise import stats
+        cfg = load_config(None)
+        cfg["home"].update(lat=-27.5894, lon=-48.5870)
+        return cfg, stats
+
+    def test_record_summary_and_hours(self):
+        from flightnoise import cli, sources
+        cfg, stats = self.mk()
+        rows = cli.analyse(sources.demo(cfg["home"]["lat"], cfg["home"]["lon"], 0), cfg)
+        st = stats.empty("2026-12-19", 25, 50.0)
+        now = 1_800_000_000.0
+        for i in range(3):
+            stats.record(st, rows, now + 60 * i)
+        s = stats.summary(st, "2026-12-19", 25, 50.0)
+        self.assertEqual(s["detected"], len(rows))
+        hearing = [r for r in rows if r[0].hearing]
+        self.assertEqual(s["disturbed"], len(hearing))
+        if hearing:
+            self.assertGreater(s["disturbed_min"], 0)
+            self.assertAlmostEqual(sum(s["hours_min"]), s["disturbed_min"], delta=0.2)
+            self.assertGreaterEqual(s["max_dba"], 50.0)
+        else:
+            self.assertIsNone(s["max_dba"])
+
+    def test_gap_is_capped_and_single_sample_counts_one_interval(self):
+        _, stats = self.mk()
+
+        class P:  # minimal stand-ins for a Pass and Aircraft
+            def __init__(s, hearing):
+                s.hearing, s.now_dba, s.dist_now_m = hearing, 60.0, 1000
+                s.ac = type("A", (), {"icao": "abc123", "callsign": "TST1", "type_code": "B738"})()
+        st = stats.empty("d", 25, 50.0)
+        stats.record(st, [], 1000.0)
+        stats.record(st, [(P(True), 60, "loud")], 1060.0)   # disturbed only at this sample
+        stats.record(st, [], 1120.0)
+        self.assertAlmostEqual(st["disturbed_s"], 60.0)      # 30 s credit on each side
+        stats.record(st, [(P(True), 60, "loud")], 100000.0)  # huge gap: capped, not 1 day
+        self.assertLessEqual(st["disturbed_s"], 60.0 + 75.0 + 1e-6)
+
+    def test_file_store_roundtrip_and_endpoints(self):
+        import os, tempfile
+        from flightnoise import cli, stats
+        cfg, _ = self.mk()
+        d = tempfile.mkdtemp()
+        store = stats.FileStore(d)
+        a = App(cfg, demo=True, password=None, public=True, stats=store, stats_write=True)
+        self.assertEqual(a.respond("GET", "/tick", {}, "8.8.8.8")[0], 204)
+        st, _, body = a.respond("GET", "/stats.json", {}, "8.8.8.8")
+        s = json.loads(body)
+        self.assertEqual(st, 200)
+        self.assertGreater(s["detected"], 0)
+        self.assertEqual(len(s["hours_min"]), 24)
+        self.assertTrue(os.listdir(d))
+
+    def test_private_site_does_not_write_stats(self):
+        import tempfile
+        from flightnoise import stats
+        cfg, _ = self.mk()
+        store = stats.FileStore(tempfile.mkdtemp())
+        a = App(cfg, demo=True, password=None, stats=store, stats_write=False)
+        a.respond("GET", "/api", {})
+        self.assertEqual(json.loads(a.respond("GET", "/stats.json", {})[2])["detected"], 0)
+
+    def test_stats_failure_never_breaks_api(self):
+        cfg, _ = self.mk()
+
+        class Bad:
+            def update(self, *a, **k):
+                raise RuntimeError("bucket down")
+        a = App(cfg, demo=True, password=None, stats=Bad(), stats_write=True)
+        self.assertEqual(a.respond("GET", "/api", {})[0], 200)
