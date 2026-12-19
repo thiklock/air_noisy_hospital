@@ -155,6 +155,8 @@ Troubles worth remembering, since a project without an organization behaves diff
 - **12:45** Page title changed from "Flights near home" to a statement of purpose: flights disturbing the rest and agonizing the patients of Hospital Florianópolis (both languages; the browser tab title follows).
 - **13:20** Owner decided the public page should be found by search engines, as long as it stays safe. Audit of the live public site first: security headers, HSTS, TLS 1.3 only, odd methods (405), traversal, oversized input, spoofed X-Forwarded-For and wrong Host header all handled; no `robots.txt` existed. Added `robots.txt`, Portuguese title/description/Open Graph, server-rendered intro text, `index, follow` only on the public home page and `noindex, nofollow` on every other response (including the whole private site).
 - **Analytics:** created a free Google Analytics 4 property and web stream for the public site; added an opt-in consent banner and a CSP-safe loader, enabled via `FLIGHTNOISE_GA_ID` on the public service only.
+- **SEO:** added real `/en` and pt-BR pages with `hreflang`, canonical URLs, Open Graph/Twitter image, JSON-LD (FAQ), sitemap, favicon, an `<h1>`, and crawlable FAQ + glossary text. Needs `FLIGHTNOISE_PUBLIC_URL` on the public service.
+- **Crawler report:** `visitors_report.py --crawlers` verifies crawler identity by reverse+forward DNS and shows what each one fetches and whether it obeys robots.txt. Hour bars got an instant tooltip. Git history rewritten so every commit is by the owner only.
 
 ## Lessons learned
 - A Google Cloud project without an organization needs a custom OAuth client for IAP; do that first.

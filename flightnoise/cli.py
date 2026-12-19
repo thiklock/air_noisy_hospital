@@ -149,11 +149,8 @@ def rows_json(rows) -> list[dict]:
     } for p, lvl, sev in rows]
 
 
-PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>__TITLE__</title>
-<meta name=description content="__DESC__"><meta name=robots content="index,follow,max-image-preview:large">
-<meta property=og:type content=website><meta property=og:title content="__TITLE__"><meta property=og:description content="__DESC__">
-<meta property=og:locale content=pt_BR><meta property=og:locale:alternate content=en_US><meta name=twitter:card content=summary>
-<style>body{font:15px system-ui;margin:2rem;max-width:900px}table{border-collapse:collapse;width:100%}
+PAGE = """<!doctype html><html lang=__LANG__><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>__TITLE__</title>
+__HEAD__<style>body{font:15px system-ui;margin:2rem;max-width:900px}table{border-collapse:collapse;width:100%}
 td,th{padding:.4rem .6rem;text-align:right;border-bottom:1px solid #8884}td:first-child,th:first-child{text-align:left}
 tr{cursor:pointer}tr.sel td{outline:2px solid #3b82f6;outline-offset:-2px}
 .loud{background:#e5484d33}.noticeable{background:#f5a62333}#t{color:#888}
@@ -189,13 +186,13 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <div class=r><span class=g data-g=time data-k=time></span><b id=dh>-</b></div>
 <div id=hrs></div><small class=g data-g=hours data-k=hours></small></details>
 <div id=bar><span data-k=help></span><span><span data-k=language></span>: <button id=l_en type=button>EN</button> <button id=l_pt type=button>PT-BR</button></span><button id=c_open type=button data-k=cookies hidden></button></div>
-<h2><span data-k=title>__TITLE__</span> <small id=t></small></h2><p id=intro data-k=intro style="color:#888;max-width:760px;margin:.2rem 0 1rem">__DESC__</p><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
+<h1 style="font-size:1.5em;margin:.83em 0"><span data-k=title>__TITLE__</span> <small id=t></small></h1><p id=intro data-k=intro style="color:#888;max-width:760px;margin:.2rem 0 1rem">__DESC__</p><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
 <div id=marks><button id=mk data-g=heard data-k=hear style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button>
 <button id=mq data-g=quiet data-k=cant style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button> <span id=mm></span>
 <div style="font-size:.8rem;color:#888"><span data-k=marksNote></span> <a href="/history" data-k=history></a></div></div>
 <h3 data-k=where></h3>
 <div id=map><svg id=sv width=560 height=560 viewBox="0 0 560 560"><g id=tl></g><g id=dy></g></svg><div id=card></div></div>
-<footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
+__ARTICLE__<footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid #8884;font-size:12px;color:#888;max-width:860px;line-height:1.5">
 <details id=law><summary data-k=law></summary>
 <p><small>Not legal advice. Summary of public sources; check the official texts before filing.</small></p>
 <b>Legislation</b>
@@ -216,7 +213,7 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <script>
 const HOME=__HOME__;
 const I=__I18N__;
-let L='en';try{const v=localStorage.getItem('lang');L=v=='en'||v=='pt'?v:'pt'}catch(e){}
+let L=HOME.lang||'pt';try{if(location.pathname=='/'&&localStorage.getItem('lang')=='en')location.replace('/en')}catch(e){}
 const T=k=>(I.ui[L][k]??I.ui.en[k]??k);
 const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k]:I.lim[k]!==undefined?I.lim[k]:m));
 const fromV=v=>I.compass[L][v]||v;
@@ -247,7 +244,7 @@ function apply(){document.documentElement.lang=L=='pt'?'pt-BR':'en';document.tit
  l_en.setAttribute('aria-pressed',L=='en');l_pt.setAttribute('aria-pressed',L=='pt');
  const c=['flight','airline','type','class','from','now_km','cpa_m','in_s','agl_m','dba','severity'];
  th.innerHTML='<tr>'+c.map(x=>'<th><span class=g tabindex=0 data-g="'+x+'">'+esc(T('col_'+x))+'</span></th>').join('')+'<th><span class=g tabindex=0 data-g=route>'+esc(T('map'))+'</span></th></tr>'}
-function setLang(l){L=l;try{localStorage.setItem('lang',l)}catch(e){}hideTip();apply();go();stats()}
+function setLang(l){try{localStorage.setItem('lang',l)}catch(e){}if(l!=L){location.href=l=='en'?'/en':'/';return}hideTip();apply();go();stats()}
 
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let R=[],sel=null,photo={},lastT=null;
