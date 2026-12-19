@@ -103,7 +103,8 @@ GLOSSARY: dict[str, dict[str, tuple[str, str]]] = {
 
 UI: dict[str, dict[str, str]] = {
     "en": {
-        "title": "Flights disturbing the rest and agonizing the patients of Hospital Florianópolis", "today": "Today at the hospital", "within": "within {radius} km",
+        "title": "Flights disturbing the rest and agonizing the patients of Hospital Florianópolis",
+        "intro": "Live monitoring of aircraft noise over Hospital Florianópolis (Canto): flights within {radius} km, estimated noise level in dBA, hours disturbed, and a glossary for every term. Public ADS-B data from adsb.fi.", "today": "Today at the hospital", "within": "within {radius} km",
         "audible": "audible: est. {aud} dBA or more", "detected": "Flights detected",
         "disturbed": "Flights that disturbed", "loudest": "Loudest", "time": "Time disturbed",
         "hours": "hours of the day, 00 to 23 (red = disturbed)", "hearingNow": "HEARING NOW:",
@@ -119,7 +120,8 @@ UI: dict[str, dict[str, str]] = {
         "quietW": "quiet", "noticeableW": "noticeable", "loudW": "loud", "language": "Language",
     },
     "pt": {
-        "title": "Voos perturbando o descanso e agoniando os pacientes do Hospital Florianópolis", "today": "Hoje no hospital", "within": "dentro de {radius} km",
+        "title": "Voos perturbando o descanso e agoniando os pacientes do Hospital Florianópolis",
+        "intro": "Monitoramento em tempo real do ruído de aeronaves sobre o Hospital Florianópolis (Canto): voos num raio de {radius} km, nível de ruído estimado em dBA, horas de incômodo e um glossário de cada termo. Dados públicos de ADS-B (adsb.fi).", "today": "Hoje no hospital", "within": "dentro de {radius} km",
         "audible": "audível: est. {aud} dBA ou mais", "detected": "Voos detectados",
         "disturbed": "Voos que incomodaram", "loudest": "Mais alto", "time": "Tempo incomodado",
         "hours": "horas do dia, 00 a 23 (vermelho = incomodou)", "hearingNow": "AUDÍVEL AGORA:",
@@ -147,3 +149,9 @@ def bundle(cfg: dict) -> str:
     data = {"g": {k: {lang: {"t": v[0], "d": v[1]} for lang, v in per.items()} for k, per in GLOSSARY.items()},
             "ui": UI, "compass": {"en": {}, "pt": COMPASS_PT}, "lim": limits}
     return json.dumps(data, ensure_ascii=True).replace("</", "<\\/")
+
+
+def seo(cfg: dict) -> dict:
+    """Server-rendered texts (Portuguese, the default) so search engines see real content without running scripts."""
+    pt = UI["pt"]
+    return {"title": pt["title"], "intro": pt["intro"].replace("{radius}", str(cfg["source"]["radius_km"]))}

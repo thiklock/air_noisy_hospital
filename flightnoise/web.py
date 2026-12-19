@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import hmac
+import html
 import ipaddress
 import json
 import os
@@ -200,7 +201,8 @@ class App:
              "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin", "Content-Security-Policy": csp,
              "Strict-Transport-Security": "max-age=31536000", "Cross-Origin-Opener-Policy": "same-origin",
              "Cross-Origin-Resource-Policy": "same-origin",
-             "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"}
+             "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()",
+             "X-Robots-Tag": "noindex, nofollow"}   # default: never index; only the public home page opts in
         h.update(extra or {})
         return status, h, body.encode() if isinstance(body, str) else body
 
@@ -244,11 +246,18 @@ class App:
         if method == "GET" and path == "/":
             nonce = secrets.token_urlsafe(16)
             home = {**self.cfg["home"], "map": self.cfg["ui"]["map"], "readonly": self.public}
-            page = cli.PAGE.replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
+            seo = glossary.seo(self.cfg)
+            page = cli.PAGE.replace("__TITLE__", html.escape(seo["title"], quote=True)) \
+                .replace("__DESC__", html.escape(seo["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
                 .replace("<script>", f'<script nonce="{nonce}">')
             if self.public:   # the public page carries no marking UI at all
                 page = re.sub(r"<div id=marks>.*?</div>\s*</div>", "", page, flags=re.S)
-            return self._r(200, page, "text/html; charset=utf-8", nonce=nonce)
+            return self._r(200, page, "text/html; charset=utf-8", nonce=nonce,
+                           extra={"X-Robots-Tag": "index, follow, max-image-preview:large"} if self.public else None)
+        if method == "GET" and path == "/robots.txt":
+            body = ("User-agent: *\nAllow: /\nDisallow: /mark\nDisallow: /history\nDisallow: /tick\n" if self.public
+                    else "User-agent: *\nDisallow: /\n")
+            return self._r(200, body, "text/plain; charset=utf-8")
         if method == "GET" and path == "/history" and not self.public:
             nonce = secrets.token_urlsafe(16)
             page = HISTORY_PAGE.replace("<style>", f'<style nonce="{nonce}">').replace("<script>", f'<script nonce="{nonce}">')
