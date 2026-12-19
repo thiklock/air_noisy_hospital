@@ -28,6 +28,9 @@ SCANNER = re.compile(
     r"/actuator|/console|/vendor|/etc/passwd|\.\./|%2e%2e|/shell|/boaform|/solr|/jenkins|\.bak|\.sql)", re.I)
 
 
+GA_ID = re.compile(r"^G-[A-Z0-9]{4,14}$")   # Google Analytics 4 measurement id
+
+
 def _t(v, n=200):
     return str(v)[:n]
 
@@ -139,8 +142,10 @@ ICAO = re.compile(r"^[0-9a-z]{6}$")
 
 class App:
     def __init__(self, cfg, demo=False, password=None, saver=None, throttle=None, clock=time.time, public=False, loader=None,
-                 stats=None, stats_write=False):
+                 stats=None, stats_write=False, ga_id=None):
         self.cfg, self.demo, self.password, self.saver = cfg, demo, password, saver
+        ga = ga_id if ga_id is not None else os.environ.get("FLIGHTNOISE_GA_ID", "")
+        self.ga_id = ga if public and GA_ID.match(ga or "") else None   # analytics only ever on the public page
         self.public, self.rate, self.loader = public, RateLimit(), loader
         self.stats, self.stats_write, self._last_rec, self._stats_cache = stats, stats_write, 0.0, (0.0, None)
         self.throttle, self.clock = throttle or Throttle(), clock
@@ -191,12 +196,16 @@ class App:
         return self._stats_cache[1]
 
     @staticmethod
-    def _r(status, body, ctype="application/json", extra=None, nonce=None):
+    def _r(status, body, ctype="application/json", extra=None, nonce=None, ga=False):
         csp = ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
                "img-src 'self' data: https://tile.openstreetmap.org https://t.plnspttrs.net; "
                "connect-src 'self' https://api.planespotters.net; style-src-attr 'unsafe-inline'")
         if nonce:
             csp += f"; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'"
+        if ga:   # Google Analytics, only when configured and only on the public home page (loaded after consent)
+            csp = (csp.replace("img-src 'self' data:", "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com")
+                   .replace("connect-src 'self'", "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com")
+                   .replace(f"script-src 'nonce-{nonce}'", f"script-src 'nonce-{nonce}' https://www.googletagmanager.com"))
         h = {"Content-Type": ctype, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
              "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin", "Content-Security-Policy": csp,
              "Strict-Transport-Security": "max-age=31536000", "Cross-Origin-Opener-Policy": "same-origin",
@@ -245,14 +254,14 @@ class App:
                 log("NOTICE", "auth_ok", **ctx)
         if method == "GET" and path == "/":
             nonce = secrets.token_urlsafe(16)
-            home = {**self.cfg["home"], "map": self.cfg["ui"]["map"], "readonly": self.public}
+            home = {**self.cfg["home"], "map": self.cfg["ui"]["map"], "readonly": self.public, "ga": self.ga_id}
             seo = glossary.seo(self.cfg)
             page = cli.PAGE.replace("__TITLE__", html.escape(seo["title"], quote=True)) \
                 .replace("__DESC__", html.escape(seo["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
                 .replace("<script>", f'<script nonce="{nonce}">')
             if self.public:   # the public page carries no marking UI at all
                 page = re.sub(r"<div id=marks>.*?</div>\s*</div>", "", page, flags=re.S)
-            return self._r(200, page, "text/html; charset=utf-8", nonce=nonce,
+            return self._r(200, page, "text/html; charset=utf-8", nonce=nonce, ga=bool(self.ga_id),
                            extra={"X-Robots-Tag": "index, follow, max-image-preview:large"} if self.public else None)
         if method == "GET" and path == "/robots.txt":
             body = ("User-agent: *\nAllow: /\nDisallow: /mark\nDisallow: /history\nDisallow: /tick\n" if self.public

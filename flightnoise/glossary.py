@@ -117,7 +117,8 @@ UI: dict[str, dict[str, str]] = {
         "error": "Error", "min": "min", "h": "h", "law": "Footnote: aircraft noise legislation and where to complain (Brazil), in English",
         "col_flight": "flight", "col_airline": "airline", "col_type": "type", "col_class": "class", "col_from": "from",
         "col_now_km": "now_km", "col_cpa_m": "cpa_m", "col_in_s": "in_s", "col_agl_m": "agl_m", "col_dba": "dba", "col_severity": "severity",
-        "quietW": "quiet", "noticeableW": "noticeable", "loudW": "loud", "language": "Language",
+        "quietW": "quiet", "noticeableW": "noticeable", "loudW": "loud", "language": "Language", "cookies": "Cookies",
+        "consent": "May we use Google Analytics (cookies) to count visits? Nothing is sent to Google unless you accept.", "accept": "Accept", "decline": "Decline",
     },
     "pt": {
         "title": "Voos perturbando o descanso e agoniando os pacientes do Hospital Florianópolis",
@@ -134,7 +135,8 @@ UI: dict[str, dict[str, str]] = {
         "error": "Erro", "min": "min", "h": "h", "law": "Nota: legislação de ruído aeronáutico e onde reclamar (Brasil), em inglês",
         "col_flight": "voo", "col_airline": "companhia", "col_type": "tipo", "col_class": "classe", "col_from": "de",
         "col_now_km": "agora_km", "col_cpa_m": "cpa_m", "col_in_s": "em_s", "col_agl_m": "agl_m", "col_dba": "dba", "col_severity": "gravidade",
-        "quietW": "silencioso", "noticeableW": "perceptível", "loudW": "alto", "language": "Idioma",
+        "quietW": "silencioso", "noticeableW": "perceptível", "loudW": "alto", "language": "Idioma", "cookies": "Cookies",
+        "consent": "Podemos usar o Google Analytics (cookies) para contar as visitas? Nada é enviado ao Google se você não aceitar.", "accept": "Aceitar", "decline": "Recusar",
     },
 }
 
