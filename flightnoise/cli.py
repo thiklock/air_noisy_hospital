@@ -149,7 +149,10 @@ def rows_json(rows) -> list[dict]:
     } for p, lvl, sev in rows]
 
 
-PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Flight noise</title>
+PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>__TITLE__</title>
+<meta name=description content="__DESC__"><meta name=robots content="index,follow,max-image-preview:large">
+<meta property=og:type content=website><meta property=og:title content="__TITLE__"><meta property=og:description content="__DESC__">
+<meta property=og:locale content=pt_BR><meta property=og:locale:alternate content=en_US><meta name=twitter:card content=summary>
 <style>body{font:15px system-ui;margin:2rem;max-width:900px}table{border-collapse:collapse;width:100%}
 td,th{padding:.4rem .6rem;text-align:right;border-bottom:1px solid #8884}td:first-child,th:first-child{text-align:left}
 tr{cursor:pointer}tr.sel td{outline:2px solid #3b82f6;outline-offset:-2px}
@@ -181,7 +184,7 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
 <div class=r><span class=g data-g=time data-k=time></span><b id=dh>-</b></div>
 <div id=hrs></div><small class=g data-g=hours data-k=hours></small></details>
 <div id=bar><span data-k=help></span><span><span data-k=language></span>: <button id=l_en type=button>EN</button> <button id=l_pt type=button>PT-BR</button></span></div>
-<h2><span data-k=title></span> <small id=t></small></h2><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
+<h2><span data-k=title>__TITLE__</span> <small id=t></small></h2><p id=intro data-k=intro style="color:#888;max-width:760px;margin:.2rem 0 1rem">__DESC__</p><div id=ban></div><table id=tb><thead id=th></thead><tbody id=tr></tbody></table>
 <div id=marks><button id=mk data-g=heard data-k=hear style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button>
 <button id=mq data-g=quiet data-k=cant style="font-size:1rem;padding:.6rem 1rem;margin:.5rem 0"></button> <span id=mm></span>
 <div style="font-size:.8rem;color:#888"><span data-k=marksNote></span> <a href="/history" data-k=history></a></div></div>
