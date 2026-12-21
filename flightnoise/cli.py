@@ -177,8 +177,8 @@ svg{background:#0b1220;border-radius:10px;max-width:100%}.hb{animation:bs .8s st
  background:#0b1220;color:#e6edf7;padding:.8rem 1rem;border-radius:10px;box-shadow:0 6px 24px #0008;font-size:13px;line-height:1.45}
 #consent[hidden]{display:none}#consent button{font:inherit;margin:.5rem .5rem 0 0;padding:.3rem .9rem;border-radius:6px;border:1px solid #7dd3fc;background:none;color:#e6edf7;cursor:pointer}
 #consent #c_yes{background:#3b82f6;border-color:#3b82f6}
-#card{min-width:220px;font-size:14px}#card img{width:240px;border-radius:8px;display:block;margin-top:.5rem}</style>
-<div id=tip role=tooltip hidden></div>
+__MENU_CSS__#card{min-width:220px;font-size:14px}#card img{width:240px;border-radius:8px;display:block;margin-top:.5rem}</style>
+<div id=tip role=tooltip hidden></div>__MENU__
 <div id=consent role=dialog aria-live=polite hidden><span data-k=consent></span><br><button id=c_yes type=button data-k=accept></button><button id=c_no type=button data-k=decline></button></div>
 <details id=dash open><summary><span data-k=today></span> <small id=dd></small></summary>
 <div class=r><span><span class=g data-g=detected data-k=detected></span><br><small id=dr></small></span><b id=dn>-</b></div>

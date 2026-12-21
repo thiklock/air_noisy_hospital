@@ -157,7 +157,7 @@ TEXT = {
         "note": "O nome DNS é o que o próprio dono do endereço declara; só é confirmado quando o endereço de volta é o mesmo. "
                 "Um endereço pode ser de uma máquina invadida ou de um serviço compartilhado: não é prova de quem está por trás. "
                 "A lista guarda os {max} mais recentes.",
-        "back": "Voltar ao monitor", "link": "Tentativas de invasão",
+        "back": "Voltar ao monitor", "link": "Tentativas de invasão", "menu": "Menu", "monitor": "Monitor de ruído",
         "kinds": {"probe": "caminho de scanner", "method": "método proibido", "login": "senha errada"},
     },
     "en": {
@@ -169,11 +169,27 @@ TEXT = {
         "note": "The DNS name is what the address owner claims; it is only confirmed when the name points back to the same address. "
                 "An address can belong to a hacked machine or a shared service, so it is not proof of who is behind it. "
                 "The list keeps the {max} most recent.",
-        "back": "Back to the monitor", "link": "Blocked break-in attempts",
+        "back": "Back to the monitor", "link": "Blocked break-in attempts", "menu": "Menu", "monitor": "Noise monitor",
         "kinds": {"probe": "scanner path", "method": "forbidden method", "login": "failed login"},
     },
 }
 PATH = {"pt": "/agressores", "en": "/en/attackers"}
+
+
+MENU_CSS = ("#hm{position:relative;margin:0 0 .4rem}#hm summary{list-style:none;cursor:pointer;font-size:1.5rem;line-height:1;width:2.4rem;height:2.4rem;"
+            "display:flex;align-items:center;justify-content:center;border:1px solid #8886;border-radius:8px;user-select:none}"
+            "#hm summary::-webkit-details-marker{display:none}#hm ul{position:absolute;z-index:70;left:0;top:2.8rem;margin:0;padding:.3rem;list-style:none;"
+            "min-width:230px;background:#0b1220;border-radius:10px;box-shadow:0 6px 24px #0008}"
+            "#hm a{display:block;padding:.55rem .8rem;color:#e6edf7;text-decoration:none;border-radius:6px}#hm a:hover,#hm a[aria-current]{background:#1b2a44}")
+HOME_PATH = {"pt": "/", "en": "/en"}
+
+
+def menu_html(lang: str, current: str) -> str:
+    """Hamburger menu (a <details>, no script needed). current is 'home' or 'attackers'."""
+    t, e = TEXT[lang], html.escape
+    items = [("home", HOME_PATH[lang], t["monitor"]), ("attackers", PATH[lang], t["link"])]
+    li = "".join(f'<li><a href="{h}"{" aria-current=page" if k == current else ""}>{e(n)}</a></li>' for k, h, n in items)
+    return f'<nav id=hm><details><summary aria-label="{e(t["menu"])}" title="{e(t["menu"])}">&#9776;</summary><ul>{li}</ul></details></nav>'
 
 
 def link_html(lang: str) -> str:
@@ -206,7 +222,8 @@ def page(items: list[dict], lang: str, nonce: str) -> str:
             f'<title>{e(t["title"])}</title><style nonce="{nonce}">'
             'body{font:15px system-ui,sans-serif;margin:1rem auto;max-width:980px;padding:0 1rem;background:#0b1220;color:#e6edf7}'
             'a{color:#7dd3fc}table{border-collapse:collapse;width:100%}td,th{padding:.35rem .5rem;border-bottom:1px solid #8884;text-align:left;vertical-align:top}'
-            'small{color:#9aa7ba}code{font-size:14px}.w{overflow-x:auto}</style>'
+            'small{color:#9aa7ba}code{font-size:14px}.w{overflow-x:auto}' + MENU_CSS + '</style>'
+            + menu_html(lang, "attackers") +
             f'<p><a href="{"/" if lang == "pt" else "/en"}">&larr; {e(t["back"])}</a> &middot; '
             f'<a href="{PATH[other]}" hreflang="{"en" if lang == "pt" else "pt-BR"}" rel="nofollow">{"English" if lang == "pt" else "Português"}</a></p>'
             f'<h1 style="font-size:1.5em">{e(t["title"])}</h1><p style="color:#9aa7ba;max-width:760px">{e(t["lead"])}</p>'
