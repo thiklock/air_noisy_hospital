@@ -17,6 +17,7 @@ Companion docs: [PROJECT.md](PROJECT.md) (how it works now), README.md (usage).
 | 2026-12-19 | Two services: public read-only + private marking | public must stay open; marks need real protection |
 | 2026-12-19 | Public service gets no database permissions | a break-in there cannot read or write the marks |
 | 2026-12-19 | Daily stats in Cloud Storage, filled by a 1-minute scheduler job | the server scales to zero, so memory cannot hold the day |
+| 2026-12-21 | Public page listing break-in attempts (IP, DNS, last date) | owner wants attackers visible; only scanner paths, forbidden methods and failed logins count, never ordinary visitors |
 | 2026-12-19 | Cloud Run domain mapping, not a load balancer | free; a load balancer is about US$18/month |
 | 2026-12-19 | Declined Google's offer to connect to the DNS account | a manual TXT record is a smaller permission than an OAuth grant |
 

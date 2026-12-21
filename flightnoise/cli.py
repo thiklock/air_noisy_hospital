@@ -210,7 +210,7 @@ __ARTICLE__<footer style="margin-top:3rem;padding-top:.8rem;border-top:1px solid
 <li><b>DECEA</b>: sets the flight routes, relevant if the issue is where planes fly over you.</li>
 </ul>
 <p>Tip: include date, time, flight number, airline and estimated dBA. Use the "Mark nearest plane as noisy" button above to build that record.</p>
-</details></footer>
+</details>__ATTACKERS__</footer>
 <script>
 const HOME=__HOME__;
 const I=__I18N__;
