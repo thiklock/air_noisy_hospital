@@ -71,7 +71,13 @@ class Radius(unittest.TestCase):
         self.assertIn("25 km", pt)
         self.assertIn("12.5 km", en)
         self.assertNotIn("{dradius}", pt + en)
-        self.assertIn("25 km", glossary.seo(c, "pt")["intro"])
+        for lang, a, b in (("pt", "25 km", "12,5 km"), ("en", "25 km", "12.5 km")):
+            s = glossary.seo(c, lang)
+            for text in (s["intro"], s["desc"]):
+                self.assertIn(a, text)
+                self.assertIn(b, text)
+                self.assertNotIn("{", text)
+            self.assertLessEqual(len(s["desc"]), 160)
 
     def test_changing_a_radius_starts_the_days_tally_afresh(self):
         c = load_config(None)

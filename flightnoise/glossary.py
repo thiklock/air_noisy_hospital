@@ -104,7 +104,7 @@ GLOSSARY: dict[str, dict[str, tuple[str, str]]] = {
 UI: dict[str, dict[str, str]] = {
     "en": {
         "title": "Flights disturbing the rest and agonizing the patients of Hospital Florianópolis",
-        "intro": "Live monitoring of aircraft noise over Hospital Florianópolis (Canto): flights within {radius} km, estimated noise level in dBA, hours disturbed, and a glossary for every term. Public ADS-B data from adsb.fi.", "today": "Today at the hospital", "within": "within {radius} km",
+        "intro": "Live monitoring of aircraft noise over Hospital Florianópolis (Canto): flights tracked within {radius} km, disturbance counted within {dradius} km, estimated noise level in dBA, hours disturbed, and a glossary for every term. Public ADS-B data from adsb.fi.", "today": "Today at the hospital", "within": "within {radius} km",
         "audible": "audible: est. {aud} dBA or more, within {dradius} km", "detected": "Flights detected",
         "disturbed": "Flights that disturbed", "loudest": "Loudest", "time": "Time disturbed",
         "hours": "hours of the day, 00 to 23 (red = disturbed)", "hourDist": "%m min disturbed", "hourQuiet": "no disturbance", "hearingNow": "HEARING NOW:",
@@ -122,7 +122,7 @@ UI: dict[str, dict[str, str]] = {
     },
     "pt": {
         "title": "Voos perturbando o descanso e agoniando os pacientes do Hospital Florianópolis",
-        "intro": "Monitoramento em tempo real do ruído de aeronaves sobre o Hospital Florianópolis (Canto): voos num raio de {radius} km, nível de ruído estimado em dBA, horas de incômodo e um glossário de cada termo. Dados públicos de ADS-B (adsb.fi).", "today": "Hoje no hospital", "within": "dentro de {radius} km",
+        "intro": "Monitoramento em tempo real do ruído de aeronaves sobre o Hospital Florianópolis (Canto): voos acompanhados num raio de {radius} km, incômodo contado a até {dradius} km, nível de ruído estimado em dBA, horas de incômodo e um glossário de cada termo. Dados públicos de ADS-B (adsb.fi).", "today": "Hoje no hospital", "within": "dentro de {radius} km",
         "audible": "audível: est. {aud} dBA ou mais, a até {dradius} km", "detected": "Voos detectados",
         "disturbed": "Voos que incomodaram", "loudest": "Mais alto", "time": "Tempo incomodado",
         "hours": "horas do dia, 00 a 23 (vermelho = incomodou)", "hourDist": "%m min de incômodo", "hourQuiet": "sem incômodo", "hearingNow": "AUDÍVEL AGORA:",
@@ -157,21 +157,21 @@ def bundle(cfg: dict) -> str:
 def seo(cfg: dict, lang: str = "pt") -> dict:
     """Server-rendered texts so search engines see real content without running scripts (pt-BR default, /en for English)."""
     u = UI[lang]
-    return {"title": u["title"], "intro": u["intro"].replace("{radius}", num(cfg["source"]["radius_km"], lang)),
+    return {"title": u["title"], "intro": u["intro"].replace("{radius}", num(cfg["source"]["radius_km"], lang)).replace("{dradius}", num(cfg["alert"]["disturb_radius_km"], lang)),
             "desc": meta_desc(cfg, lang)}
 
 
 # ---- Search-engine facing text: short meta description, FAQ and the glossary rendered as plain HTML ----
 META_DESC = {
-    "pt": "Monitor em tempo real do ruído de aviões e helicópteros sobre o Hospital Florianópolis (Canto): voos num raio de {radius} km, dBA estimado e horas de incômodo.",
-    "en": "Live monitor of aircraft and helicopter noise over Hospital Florianópolis (Canto): flights within {radius} km, estimated dBA and hours disturbed.",
+    "pt": "Ruído de aviões e helicópteros sobre o Hospital Florianópolis (Canto) em tempo real: voos a {radius} km, incômodo a até {dradius} km, dBA estimado e horas de incômodo.",
+    "en": "Live aircraft and helicopter noise over Hospital Florianópolis (Canto): flights within {radius} km, disturbance within {dradius} km, estimated dBA, hours disturbed.",
 }
 ABOUT_H = {"pt": ("Perguntas frequentes sobre o ruído de aeronaves", "Glossário dos termos da tabela"),
            "en": ("Frequently asked questions about aircraft noise", "Glossary of the table terms")}
 FAQ = {
     "pt": [
         ("O que é este monitor de ruído de aeronaves?",
-         "É uma página que acompanha, em tempo real, os aviões e helicópteros que passam a até {radius} km do Hospital Florianópolis (Canto), em Florianópolis (SC). "
+         "É uma página que acompanha, em tempo real, os aviões e helicópteros num raio de {radius} km do Hospital Florianópolis (Canto), em Florianópolis (SC), e conta o incômodo quando eles passam a até {dradius} km. "
          "Para cada aeronave ela mostra a distância, o ponto de maior aproximação e uma estimativa do ruído em dBA, e resume o dia: quantos voos incomodaram e por quanto tempo."),
         ("De onde vêm os dados dos voos?",
          "De dados públicos de ADS-B do serviço adsb.fi. Só aparecem aeronaves que transmitem o sinal ADS-B, e as posições podem ter alguns segundos de atraso."),
@@ -189,7 +189,7 @@ FAQ = {
     ],
     "en": [
         ("What is this aircraft noise monitor?",
-         "A page that follows, in real time, the aircraft and helicopters passing within {radius} km of Hospital Florianópolis (Canto), in Florianópolis, Brazil. "
+         "A page that follows, in real time, the aircraft and helicopters within {radius} km of Hospital Florianópolis (Canto), in Florianópolis, Brazil, and counts disturbance when they come within {dradius} km. "
          "For each aircraft it shows the distance, the closest point of approach and an estimated noise level in dBA, and it summarises the day: how many flights disturbed and for how long."),
         ("Where does the flight data come from?",
          "From public ADS-B data from adsb.fi. Only aircraft that broadcast ADS-B are shown, and positions can be a few seconds old."),
