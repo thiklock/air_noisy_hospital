@@ -24,7 +24,7 @@ class SearchEngines(unittest.TestCase):
         seo = glossary.seo(self.cfg)
         self.assertIn(f"<title>{seo['title']}</title>", page)
         self.assertRegex(page, r'<meta name=description content="[^"]{60,}">')
-        self.assertIn(str(self.cfg["source"]["radius_km"]) + " km", seo["intro"])
+        self.assertIn(glossary.num(self.cfg["source"]["radius_km"], "pt") + " km", seo["intro"])
         self.assertIn('property=og:title', page)
         self.assertNotIn("__TITLE__", page)
         self.assertNotIn("__DESC__", page)

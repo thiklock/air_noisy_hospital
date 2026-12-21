@@ -20,7 +20,7 @@ from .noise import classify, level_dba, severity
 
 DEFAULTS = {
     "home": {"lat": None, "lon": None, "alt_m": 0.0},
-    "source": {"name": "adsbfi", "radius_km": 25},
+    "source": {"name": "adsbfi", "radius_km": 12.5},
     "alert": {
         "horizon_s": 600,          # only consider passes within the next N seconds
         "noticeable_dba": 55.0,    # outdoor level thresholds
@@ -215,7 +215,8 @@ const HOME=__HOME__;
 const I=__I18N__;
 let L=HOME.lang||'pt';try{if(location.pathname=='/'&&localStorage.getItem('lang')=='en')location.replace('/en')}catch(e){}
 const T=k=>(I.ui[L][k]??I.ui.en[k]??k);
-const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k]:I.lim[k]!==undefined?I.lim[k]:m));
+const nf=v=>L=='pt'?String(v).replace('.',','):String(v);
+const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?nf(o[k]):I.lim[k]!==undefined?nf(I.lim[k]):m));
 const fromV=v=>I.compass[L][v]||v;
 const sevV=v=>I.ui[L][v+'W']||v;
 const tip=document.getElementById('tip');

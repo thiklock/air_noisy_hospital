@@ -156,7 +156,7 @@ def bundle(cfg: dict) -> str:
 def seo(cfg: dict, lang: str = "pt") -> dict:
     """Server-rendered texts so search engines see real content without running scripts (pt-BR default, /en for English)."""
     u = UI[lang]
-    return {"title": u["title"], "intro": u["intro"].replace("{radius}", str(cfg["source"]["radius_km"])),
+    return {"title": u["title"], "intro": u["intro"].replace("{radius}", num(cfg["source"]["radius_km"], lang)),
             "desc": meta_desc(cfg, lang)}
 
 
@@ -209,10 +209,16 @@ GLOSSARY_PUBLIC = ("flight", "airline", "type", "class", "from", "now_km", "cpa_
                    "hearing", "adsb", "radius", "detected", "disturbed", "loudest", "time", "hours")
 
 
-def _lim(cfg: dict) -> dict:
+def num(v, lang: str = "en") -> str:
+    """50.0 -> 50, 12.5 -> 12.5 (en) or 12,5 (pt-BR)."""
+    t = f"{v:g}"
+    return t.replace(".", ",") if lang == "pt" else t
+
+
+def _lim(cfg: dict, lang: str = "en") -> dict:
     a = cfg["alert"]
-    g = lambda v: f"{v:g}"  # noqa: E731  (50.0 -> 50)
-    return {"aud": g(a["audible_dba"]), "lo": g(a["noticeable_dba"]), "hi": g(a["loud_dba"]), "radius": g(cfg["source"]["radius_km"])}
+    return {"aud": num(a["audible_dba"], lang), "lo": num(a["noticeable_dba"], lang), "hi": num(a["loud_dba"], lang),
+            "radius": num(cfg["source"]["radius_km"], lang)}
 
 
 def _fill(text: str, lim: dict) -> str:
@@ -222,18 +228,18 @@ def _fill(text: str, lim: dict) -> str:
 
 
 def meta_desc(cfg: dict, lang: str) -> str:
-    return _fill(META_DESC[lang], _lim(cfg))
+    return _fill(META_DESC[lang], _lim(cfg, lang))
 
 
 def faq(cfg: dict, lang: str) -> list[tuple[str, str]]:
-    lim = _lim(cfg)
+    lim = _lim(cfg, lang)
     return [(q, _fill(a, lim)) for q, a in FAQ[lang]]
 
 
 def article_html(cfg: dict, lang: str) -> str:
     """Plain, script-free HTML of the FAQ and glossary, so search engines can index what the page explains."""
     from html import escape
-    lim, (h_faq, h_gl) = _lim(cfg), ABOUT_H[lang]
+    lim, (h_faq, h_gl) = _lim(cfg, lang), ABOUT_H[lang]
     out = [f'<section id=about lang="{"pt-BR" if lang == "pt" else "en"}"><h2>{escape(h_faq)}</h2>']
     for q, a in faq(cfg, lang):
         out.append(f"<h3>{escape(q)}</h3><p>{escape(a)}</p>")

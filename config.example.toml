@@ -7,7 +7,7 @@ alt_m = 0.0          # ground elevation above sea level, metres
 
 [source]
 name = "adsbfi"      # or "adsblol", "airplaneslive"
-radius_km = 25
+radius_km = 12.5
 
 [alert]
 horizon_s = 600
