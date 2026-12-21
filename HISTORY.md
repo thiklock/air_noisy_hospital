@@ -157,6 +157,7 @@ Troubles worth remembering, since a project without an organization behaves diff
 - **Analytics:** created a free Google Analytics 4 property and web stream for the public site; added an opt-in consent banner and a CSP-safe loader, enabled via `FLIGHTNOISE_GA_ID` on the public service only.
 - **SEO:** added real `/en` and pt-BR pages with `hreflang`, canonical URLs, Open Graph/Twitter image, JSON-LD (FAQ), sitemap, favicon, an `<h1>`, and crawlable FAQ + glossary text. Needs `FLIGHTNOISE_PUBLIC_URL` on the public service.
 - **Crawler report:** `visitors_report.py --crawlers` verifies crawler identity by reverse+forward DNS and shows what each one fetches and whether it obeys robots.txt. Hour bars got an instant tooltip. Git history rewritten so every commit is by the owner only.
+- **Radius:** detection, list and map stay at 25 km (`source.radius_km`); a flight only counts as disturbing (hearing-now flash, disturbed flights, time disturbed, hour bars) while inside 12.5 km (`alert.disturb_radius_km`). A changed radius starts the day's stats tally afresh; numbers print with a decimal comma in Portuguese.
 
 ## Lessons learned
 - A Google Cloud project without an organization needs a custom OAuth client for IAP; do that first.

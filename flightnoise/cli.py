@@ -26,6 +26,7 @@ DEFAULTS = {
         "noticeable_dba": 55.0,    # outdoor level thresholds
         "loud_dba": 70.0,
         "min_alt_m": 30,
+        "disturb_radius_km": 12.5,  # an aircraft only counts as disturbing while it is inside this distance (map and list use source.radius_km)
         "audible_dba": 50.0,       # outdoor level now at which you can hear it ("in contact")           # ignore things on the ground
         "notify": True,
         "poll_s": 15,
@@ -58,7 +59,7 @@ def analyse(aircraft, cfg) -> list[tuple[Pass, float, str]]:
         lvl = level_dba(ac, p.cpa_m, cfg["levels"])
         sev = severity(lvl, 0, (a["noticeable_dba"], a["loud_dba"]))
         p.now_dba = level_dba(ac, p.dist_now_m, cfg["levels"])
-        p.hearing = p.now_dba >= a["audible_dba"]
+        p.hearing = p.now_dba >= a["audible_dba"] and p.dist_now_m <= a["disturb_radius_km"] * 1000
         p.x, p.y = to_enu(ac.lat, ac.lon, h["lat"], h["lon"])
         th = math.radians(ac.track_deg)
         p.cx = p.x + ac.speed_ms * math.sin(th) * p.t_cpa_s
@@ -215,7 +216,8 @@ const HOME=__HOME__;
 const I=__I18N__;
 let L=HOME.lang||'pt';try{if(location.pathname=='/'&&localStorage.getItem('lang')=='en')location.replace('/en')}catch(e){}
 const T=k=>(I.ui[L][k]??I.ui.en[k]??k);
-const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?o[k]:I.lim[k]!==undefined?I.lim[k]:m));
+const nf=v=>L=='pt'?String(v).replace('.',','):String(v);
+const fill=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>(o&&o[k]!==undefined?nf(o[k]):I.lim[k]!==undefined?nf(I.lim[k]):m));
 const fromV=v=>I.compass[L][v]||v;
 const sevV=v=>I.ui[L][v+'W']||v;
 const tip=document.getElementById('tip');

@@ -14,6 +14,7 @@ horizon_s = 600
 noticeable_dba = 55.0
 loud_dba = 70.0
 min_alt_m = 30
+disturb_radius_km = 12.5   # only aircraft inside this distance count as disturbing
 notify = true        # desktop notification via notify-send in watch mode
 poll_s = 15
 

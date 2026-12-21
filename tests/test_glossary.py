@@ -22,7 +22,7 @@ class Glossary(unittest.TestCase):
             self.assertTrue(all(v.strip() for v in glossary.UI[lang].values()))
 
     def test_placeholders_are_known(self):
-        known = {"aud", "lo", "hi", "radius"}
+        known = {"aud", "lo", "hi", "radius", "dradius"}
         texts = [t for per in glossary.GLOSSARY.values() for _, t in per.values()]
         texts += [v for lang in glossary.UI.values() for v in lang.values()]
         for t in texts:
