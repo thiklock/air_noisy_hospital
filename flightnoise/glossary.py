@@ -1,7 +1,7 @@
 """Page texts in English and Brazilian Portuguese, including the hover glossary.
 
 Everything here is static, trusted text. The page inserts glossary entries with the numbers from the
-running configuration ({aud}, {lo}, {hi}, {radius}) so the explanations always match the real thresholds.
+running configuration ({aud}, {lo}, {hi}, {radius}, {dradius}) so the explanations always match the real thresholds.
 """
 from __future__ import annotations
 
@@ -60,32 +60,32 @@ GLOSSARY: dict[str, dict[str, tuple[str, str]]] = {
         "pt": ("Rota", "Abre este voo no mapa público ADS-B (globe.adsb.fi) em uma nova aba, para ver de onde veio e para onde vai."),
     },
     "hearing": {
-        "en": ("Hearing now", "Flashing red means the estimated level at the hospital right now is {aud} dBA or more, the level at which an aircraft can be heard outdoors."),
-        "pt": ("Audível agora", "Vermelho piscando significa que o nível estimado no hospital neste momento é de {aud} dBA ou mais, o nível em que uma aeronave pode ser ouvida ao ar livre."),
+        "en": ("Hearing now", "Flashing red means the estimated level at the hospital right now is {aud} dBA or more and the aircraft is within {dradius} km, the level and distance at which it counts as heard outdoors."),
+        "pt": ("Audível agora", "Vermelho piscando significa que o nível estimado no hospital neste momento é de {aud} dBA ou mais e a aeronave está a até {dradius} km, o nível e a distância em que ela conta como ouvida ao ar livre."),
     },
     "adsb": {
         "en": ("ADS-B", "The position signal aircraft broadcast. This page reads it from the public service adsb.fi, so only aircraft that broadcast are shown, and positions can be a few seconds old."),
         "pt": ("ADS-B", "O sinal de posição que as aeronaves transmitem. Esta página o lê do serviço público adsb.fi, então só aparecem aeronaves que transmitem, e as posições podem ter alguns segundos de atraso."),
     },
     "radius": {
-        "en": ("Radius", "Only aircraft within {radius} km of the hospital are counted and shown."),
-        "pt": ("Raio", "Só aeronaves a até {radius} km do hospital são contadas e mostradas."),
+        "en": ("Radius", "Only aircraft within {radius} km of the hospital are detected and shown on the list and map. Disturbance only counts inside {dradius} km."),
+        "pt": ("Raio", "Só aeronaves a até {radius} km do hospital são detectadas e mostradas na lista e no mapa. O incômodo só conta dentro de {dradius} km."),
     },
     "detected": {
         "en": ("Flights detected", "Different aircraft seen within {radius} km of the hospital so far today. Each aircraft is counted once per day."),
         "pt": ("Voos detectados", "Aeronaves diferentes vistas a até {radius} km do hospital até agora hoje. Cada aeronave é contada uma vez por dia."),
     },
     "disturbed": {
-        "en": ("Flights that disturbed", "Aircraft whose estimated level at the hospital reached {aud} dBA or more at some moment today, which means they could be heard."),
-        "pt": ("Voos que incomodaram", "Aeronaves cujo nível estimado no hospital chegou a {aud} dBA ou mais em algum momento hoje, ou seja, podiam ser ouvidas."),
+        "en": ("Flights that disturbed", "Aircraft whose estimated level at the hospital reached {aud} dBA or more at some moment today while within {dradius} km, which means they could be heard."),
+        "pt": ("Voos que incomodaram", "Aeronaves cujo nível estimado no hospital chegou a {aud} dBA ou mais em algum momento hoje, a até {dradius} km, ou seja, podiam ser ouvidas."),
     },
     "loudest": {
         "en": ("Loudest", "The highest estimated level of the day and the flight that caused it."),
         "pt": ("Mais alto", "O maior nível estimado do dia e o voo que o causou."),
     },
     "time": {
-        "en": ("Time disturbed", "Total time today during which at least one aircraft was estimated at {aud} dBA or more at the hospital. Overlapping flights are not counted twice."),
-        "pt": ("Tempo incomodado", "Tempo total hoje em que pelo menos uma aeronave ficou estimada em {aud} dBA ou mais no hospital. Voos sobrepostos não são contados duas vezes."),
+        "en": ("Time disturbed", "Total time today during which at least one aircraft was estimated at {aud} dBA or more at the hospital while within {dradius} km. Overlapping flights are not counted twice."),
+        "pt": ("Tempo incomodado", "Tempo total hoje em que pelo menos uma aeronave ficou estimada em {aud} dBA ou mais no hospital, a até {dradius} km. Voos sobrepostos não são contados duas vezes."),
     },
     "hours": {
         "en": ("Hours chart", "One bar for each hour of the day, from 00 to 23. Taller means more minutes disturbed in that hour; red means at least some disturbance."),
@@ -105,7 +105,7 @@ UI: dict[str, dict[str, str]] = {
     "en": {
         "title": "Flights disturbing the rest and agonizing the patients of Hospital Florianópolis",
         "intro": "Live monitoring of aircraft noise over Hospital Florianópolis (Canto): flights within {radius} km, estimated noise level in dBA, hours disturbed, and a glossary for every term. Public ADS-B data from adsb.fi.", "today": "Today at the hospital", "within": "within {radius} km",
-        "audible": "audible: est. {aud} dBA or more", "detected": "Flights detected",
+        "audible": "audible: est. {aud} dBA or more, within {dradius} km", "detected": "Flights detected",
         "disturbed": "Flights that disturbed", "loudest": "Loudest", "time": "Time disturbed",
         "hours": "hours of the day, 00 to 23 (red = disturbed)", "hourDist": "%m min disturbed", "hourQuiet": "no disturbance", "hearingNow": "HEARING NOW:",
         "where": "Where it is relative to you", "click": "Click a flight.", "none": "No aircraft on a pass.",
@@ -123,7 +123,7 @@ UI: dict[str, dict[str, str]] = {
     "pt": {
         "title": "Voos perturbando o descanso e agoniando os pacientes do Hospital Florianópolis",
         "intro": "Monitoramento em tempo real do ruído de aeronaves sobre o Hospital Florianópolis (Canto): voos num raio de {radius} km, nível de ruído estimado em dBA, horas de incômodo e um glossário de cada termo. Dados públicos de ADS-B (adsb.fi).", "today": "Hoje no hospital", "within": "dentro de {radius} km",
-        "audible": "audível: est. {aud} dBA ou mais", "detected": "Voos detectados",
+        "audible": "audível: est. {aud} dBA ou mais, a até {dradius} km", "detected": "Voos detectados",
         "disturbed": "Voos que incomodaram", "loudest": "Mais alto", "time": "Tempo incomodado",
         "hours": "horas do dia, 00 a 23 (vermelho = incomodou)", "hourDist": "%m min de incômodo", "hourQuiet": "sem incômodo", "hearingNow": "AUDÍVEL AGORA:",
         "where": "Onde está em relação a você", "click": "Clique em um voo.", "none": "Nenhuma aeronave em passagem.",
@@ -147,7 +147,8 @@ COMPASS_PT = {"N": "N", "NE": "NE", "E": "L", "SE": "SE", "S": "S", "SW": "SO", 
 def bundle(cfg: dict) -> str:
     """JSON for the page, safe to embed inside a <script> element."""
     limits = {"aud": cfg["alert"].get("audible_dba", 50.0), "lo": cfg["alert"]["noticeable_dba"],
-              "hi": cfg["alert"]["loud_dba"], "radius": cfg["source"]["radius_km"]}
+              "hi": cfg["alert"]["loud_dba"], "radius": cfg["source"]["radius_km"],
+              "dradius": cfg["alert"]["disturb_radius_km"]}
     data = {"g": {k: {lang: {"t": v[0], "d": v[1]} for lang, v in per.items()} for k, per in GLOSSARY.items()},
             "ui": UI, "compass": {"en": {}, "pt": COMPASS_PT}, "lim": limits}
     return json.dumps(data, ensure_ascii=True).replace("</", "<\\/")
@@ -178,7 +179,7 @@ FAQ = {
          "Não. É uma estimativa: parte do nível típico da classe da aeronave a 300 m e ajusta pela menor distância prevista até o hospital e pela absorção do ar. "
          "Não há microfone. Serve para comparar voos e horários, não como laudo técnico."),
         ("Quando um voo é considerado incômodo?",
-         "Quando o nível estimado no hospital chega a {aud} dBA ou mais, nível em que uma aeronave pode ser ouvida ao ar livre. "
+         "Quando o nível estimado no hospital chega a {aud} dBA ou mais com a aeronave a até {dradius} km, nível e distância em que ela pode ser ouvida ao ar livre. "
          "A gravidade é classificada em silencioso (abaixo de {lo} dBA), perceptível ({lo} a {hi} dBA) e alto ({hi} dBA ou mais)."),
         ("Como reclamar do barulho de aeronaves?",
          "Em geral a reclamação começa no operador do aeroporto, que deve atender as queixas de ruído; também é possível registrar na ouvidoria da ANAC pela plataforma Fala.BR. "
@@ -196,7 +197,7 @@ FAQ = {
          "No. It is an estimate: it starts from the typical level of the aircraft class at 300 m and adjusts for the predicted closest distance to the hospital and for air absorption. "
          "There is no microphone. Use it to compare flights and times of day, not as a technical report."),
         ("When is a flight counted as disturbing?",
-         "When its estimated level at the hospital reaches {aud} dBA or more, the level at which an aircraft can be heard outdoors. "
+         "When its estimated level at the hospital reaches {aud} dBA or more while it is within {dradius} km, the level and distance at which an aircraft can be heard outdoors. "
          "Severity is rated quiet (under {lo} dBA), noticeable ({lo} to {hi} dBA) and loud ({hi} dBA or more)."),
         ("How do I complain about aircraft noise?",
          "Usually the complaint starts with the airport operator, which must handle noise complaints; you can also file it with ANAC's ombudsman on the Fala.BR platform. "
@@ -218,7 +219,7 @@ def num(v, lang: str = "en") -> str:
 def _lim(cfg: dict, lang: str = "en") -> dict:
     a = cfg["alert"]
     return {"aud": num(a["audible_dba"], lang), "lo": num(a["noticeable_dba"], lang), "hi": num(a["loud_dba"], lang),
-            "radius": num(cfg["source"]["radius_km"], lang)}
+            "radius": num(cfg["source"]["radius_km"], lang), "dradius": num(cfg["alert"]["disturb_radius_km"], lang)}
 
 
 def _fill(text: str, lim: dict) -> str:

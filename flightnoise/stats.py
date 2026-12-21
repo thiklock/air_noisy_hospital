@@ -24,8 +24,8 @@ def day_and_hour(now: float, offset_h: float = TZ_OFFSET_H) -> tuple[str, int]:
     return d.strftime("%Y-%m-%d"), d.hour
 
 
-def empty(day: str, radius_km: float, audible_dba: float) -> dict:
-    return {"day": day, "radius_km": radius_km, "audible_dba": audible_dba, "aircraft": {},
+def empty(day: str, radius_km: float, audible_dba: float, disturb_km: float | None = None) -> dict:
+    return {"day": day, "radius_km": radius_km, "disturb_km": disturb_km, "audible_dba": audible_dba, "aircraft": {},
             "disturbed_s": 0.0, "hours_s": [0.0] * 24, "last_ts": None, "was_disturbed": False}
 
 

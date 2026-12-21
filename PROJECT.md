@@ -99,7 +99,7 @@ Dockerfile      python:3.12-slim, non-root, listens on $PORT
 - Calibration idea: compare the estimated dBA of "heard" vs "could not hear" marks on the history page.
 
 ## Daily stats panel
-Per local day (UTC-3): flights detected within the radius (12.5 km), flights that were audible
+Per local day (UTC-3): flights detected within the radius (25 km), flights that disturbed only while inside 12.5 km, flights that were audible
 (estimated dBA >= 50), the loudest of those, minutes disturbed (trapezoid over one-minute samples,
 gaps over 150 s are capped) and an hour-by-hour strip. Open on desktop, collapsed on phones.
 

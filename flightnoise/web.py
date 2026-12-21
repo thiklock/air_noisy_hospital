@@ -187,7 +187,9 @@ class App:
         day = statsmod.day_and_hour(now)[0]
         try:
             # a changed radius starts the day's tally afresh, so one tally never mixes two radii
-            self.stats.update(day, lambda st: statsmod.record(st if st and st.get("radius_km") == r else statsmod.empty(day, r, a["audible_dba"]), an, now))
+            d = a["disturb_radius_km"]
+            self.stats.update(day, lambda st: statsmod.record(
+                st if st and st.get("radius_km") == r and st.get("disturb_km") == d else statsmod.empty(day, r, a["audible_dba"], d), an, now))
         except Exception as e:
             log("ERROR", "stats_failed", error=e)
 

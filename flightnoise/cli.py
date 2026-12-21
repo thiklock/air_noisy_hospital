@@ -20,12 +20,13 @@ from .noise import classify, level_dba, severity
 
 DEFAULTS = {
     "home": {"lat": None, "lon": None, "alt_m": 0.0},
-    "source": {"name": "adsbfi", "radius_km": 12.5},
+    "source": {"name": "adsbfi", "radius_km": 25},
     "alert": {
         "horizon_s": 600,          # only consider passes within the next N seconds
         "noticeable_dba": 55.0,    # outdoor level thresholds
         "loud_dba": 70.0,
         "min_alt_m": 30,
+        "disturb_radius_km": 12.5,  # an aircraft only counts as disturbing while it is inside this distance (map and list use source.radius_km)
         "audible_dba": 50.0,       # outdoor level now at which you can hear it ("in contact")           # ignore things on the ground
         "notify": True,
         "poll_s": 15,
@@ -58,7 +59,7 @@ def analyse(aircraft, cfg) -> list[tuple[Pass, float, str]]:
         lvl = level_dba(ac, p.cpa_m, cfg["levels"])
         sev = severity(lvl, 0, (a["noticeable_dba"], a["loud_dba"]))
         p.now_dba = level_dba(ac, p.dist_now_m, cfg["levels"])
-        p.hearing = p.now_dba >= a["audible_dba"]
+        p.hearing = p.now_dba >= a["audible_dba"] and p.dist_now_m <= a["disturb_radius_km"] * 1000
         p.x, p.y = to_enu(ac.lat, ac.lon, h["lat"], h["lon"])
         th = math.radians(ac.track_deg)
         p.cx = p.x + ac.speed_ms * math.sin(th) * p.t_cpa_s
