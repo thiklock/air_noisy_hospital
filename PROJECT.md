@@ -163,6 +163,17 @@ Run from the project folder (`flight_noise/`), not from its parent.
   (keep 5 newest, delete older than 7 days).
 - Rollback by hand: `gcloud run services update-traffic <service> --to-revisions <REVISION>=100`.
 
+## Definition of done: keep the words in step with the behaviour
+Whenever you change a setting, a threshold or a rule, the visible text must change in the same PR. Before saying it is done:
+1. `grep -rn` the old value and the concept name across `flightnoise/glossary.py` (UI strings, GLOSSARY, FAQ, META_DESC),
+   `PAGE` in `cli.py`, `README.md` and this file. Update every place, in both languages (pt-BR numbers use a decimal comma).
+2. Numbers in texts come from config placeholders (`{aud} {lo} {hi} {radius} {dradius}`), never typed by hand. A new setting
+   that users can see gets a placeholder in `glossary._lim` and `glossary.bundle`.
+3. Check the five places users read: page intro, meta description (<= 160 chars), glossary tooltips, FAQ, dashboard labels.
+4. `tests/test_texts.py` fails if a configured number is not mentioned in the texts or a placeholder is left unfilled; add the
+   new setting there.
+5. Look at the page in the browser (`/` and `/en`) before opening the PR.
+
 ## Git conventions
 - A merge guard blocks pushes to `main`; work goes on feature branches and a pull request.
 - Push uses a repo-only deploy key via `core.sshCommand` in this repo's git config.
