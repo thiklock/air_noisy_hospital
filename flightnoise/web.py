@@ -278,6 +278,8 @@ class App:
             page = cli.PAGE.replace("__HEAD__", seo.head(self.cfg, lang, self.base, self.public, seo.today_utc(now))) \
                 .replace("__ARTICLE__", glossary.article_html(self.cfg, lang) if self.public else "") \
                 .replace("__LANG__", "pt-BR" if lang == "pt" else "en") \
+                .replace("__MENU_CSS__", attmod.MENU_CSS if self.public and self.ledger else "") \
+                .replace("__MENU__", attmod.menu_html(lang, "home") if self.public and self.ledger else "") \
                 .replace("__ATTACKERS__", attmod.link_html(lang) if self.public and self.ledger else "") \
                 .replace("__TITLE__", html.escape(texts["title"], quote=True)) \
                 .replace("__DESC__", html.escape(texts["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \

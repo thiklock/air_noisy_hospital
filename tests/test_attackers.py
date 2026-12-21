@@ -119,3 +119,21 @@ class Ledger(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Menu(unittest.TestCase):
+    def test_hamburger_menu_links_both_pages_in_each_language(self):
+        app, _, _ = make()
+        for path, lang, home, att in (("/", "pt", "/", "/agressores"), ("/en", "en", "/en", "/en/attackers"),
+                                      ("/agressores", "pt", "/", "/agressores"), ("/en/attackers", "en", "/en", "/en/attackers")):
+            page = get(app, path)[2].decode()
+            self.assertIn("<nav id=hm>", page, path)
+            self.assertIn(f'<a href="{home}"', page, path)
+            self.assertIn(f'<a href="{att}"', page, path)
+        cur = get(app, "/agressores")[2].decode()
+        self.assertRegex(cur, r'href="/agressores" aria-current=page')
+
+    def test_no_menu_on_private_service(self):
+        app, _, _ = make(public=False)
+        self.assertNotIn("id=hm", get(app, "/", "8.8.8.8")[2].decode())
+        self.assertNotIn("__MENU", get(app, "/", "8.8.8.8")[2].decode())
