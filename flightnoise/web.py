@@ -17,7 +17,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import cli, glossary, seo, stats as statsmod
+from . import attackers as attmod, cli, glossary, seo, stats as statsmod
 
 USER = "flight"
 MIN_PASSWORD = 16
@@ -153,9 +153,17 @@ class App:
         self.public, self.rate, self.loader = public, RateLimit(), loader
         self.stats, self.stats_write, self._last_rec, self._stats_cache = stats, stats_write, 0.0, (0.0, None)
         self.throttle, self.clock = throttle or Throttle(), clock
+        self.ledger = attmod.Ledger(stats, clock) if stats and stats_write else None   # who tried to break in
         self.t0 = clock()
         self._cache = (0.0, None)
         self._seen_ok: dict[str, float] = {}
+
+    def note_attack(self, ip, kind):
+        if self.ledger:
+            try:
+                self.ledger.note(ip, kind)
+            except Exception as e:      # the list must never break a request
+                log("ERROR", "attackers_failed", error=e)
 
     def authed(self, headers) -> bool:
         if not self.password:
@@ -230,9 +238,11 @@ class App:
                    xff=headers.get("x-forwarded-for", ""))
         if SCANNER.search(path):
             log("WARNING", "scanner_probe", **ctx)
+            self.note_attack(ip, "probe")
         allowed = "GET" if self.public else "GET, POST"
         if method not in allowed.split(", "):
             log("WARNING", "bad_method", **ctx)
+            self.note_attack(ip, "method")
             return self._r(405, json.dumps({"error": "method not allowed"}), extra={"Allow": allowed})
         if self.public and not self.rate.allow(ip, now):
             log("WARNING", "rate_limited", **ctx)
@@ -248,6 +258,7 @@ class App:
                 except Exception:
                     user = "<unparseable>"
                 log("WARNING", "auth_failed", user=user, **ctx)
+                self.note_attack(ip, "login")
                 lock = self.throttle.fail(ip, now)
                 if lock:
                     log("ERROR", "lockout", scope=lock, **ctx)
@@ -267,6 +278,7 @@ class App:
             page = cli.PAGE.replace("__HEAD__", seo.head(self.cfg, lang, self.base, self.public, seo.today_utc(now))) \
                 .replace("__ARTICLE__", glossary.article_html(self.cfg, lang) if self.public else "") \
                 .replace("__LANG__", "pt-BR" if lang == "pt" else "en") \
+                .replace("__ATTACKERS__", attmod.link_html(lang) if self.public and self.ledger else "") \
                 .replace("__TITLE__", html.escape(texts["title"], quote=True)) \
                 .replace("__DESC__", html.escape(texts["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
                 .replace("<script>", f'<script nonce="{nonce}">')
@@ -274,6 +286,10 @@ class App:
                 page = re.sub(r"<div id=marks>.*?</div>\s*</div>", "", page, flags=re.S)
             return self._r(200, page, "text/html; charset=utf-8", nonce=nonce, ga=bool(self.ga_id),
                            extra={"X-Robots-Tag": "index, follow, max-image-preview:large"} if self.public else None)
+        if method == "GET" and self.public and self.ledger and path in (attmod.PATH["pt"], attmod.PATH["en"]):
+            nonce = secrets.token_urlsafe(16)
+            lang = "en" if path == attmod.PATH["en"] else "pt"
+            return self._r(200, attmod.page(self.ledger.listing(), lang, nonce), "text/html; charset=utf-8", nonce=nonce)
         if method == "GET" and path == "/robots.txt":
             body = ("User-agent: *\nAllow: /\nDisallow: /mark\nDisallow: /history\nDisallow: /tick\n" if self.public
                     else "User-agent: *\nDisallow: /\n")

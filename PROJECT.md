@@ -87,6 +87,7 @@ Dockerfile      python:3.12-slim, non-root, listens on $PORT
 | `GET /` | dashboard (no mark buttons) | dashboard + "I hear it" / "I can't hear it" |
 | `GET /api` | live aircraft rows | same |
 | `GET /stats.json` | today's tally | same (read-only) |
+| `GET /agressores`, `/en/attackers` | list of break-in attempts (IP, DNS name, last attempt, count, kind); noindex | 404 |
 | `GET /tick` | refreshes data and tally, 204 | same, but does not write the tally |
 | `POST /mark` | 405 | saves a mark (needs `X-Mark: 1`; optional `X-Heard: 0`, `X-Icao`) |
 | `GET /history`, `/history.json` | 404 | marks table and summary |
@@ -107,7 +108,10 @@ gaps over 150 s are capped) and an hour-by-hour strip. Open on desktop, collapse
 - **Mark** (Firestore): `ts` (ISO with offset), `heard`/`noisy` (bool), `source`, `note`, `aircraft`
   {icao, flight, airline, type, dist_now_m, alt_m, est_now_dba, est_cpa_dba} or null.
 - **Day tally** (Cloud Storage): `aircraft` map by icao, `disturbed_s`, `hours_s[24]`, `last_ts`.
-- Nothing personal is stored. The page only knows the hospital's coordinates.
+- **Attackers list** (Cloud Storage `stats-attackers.json`, public service only): per address that probed a scanner path, used a
+  forbidden method or failed a login: first/last time, count, kinds, reverse-DNS name (+ whether the forward lookup confirms it).
+  Newest 300 kept; written at most once a minute per instance. Ordinary visitors are never listed.
+- No visitor data is stored beyond that. The page only knows the hospital's coordinates.
 
 ## Configuration
 `config.toml` (git-ignored; see `config.example.toml`) or environment variables:
