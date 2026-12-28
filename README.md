@@ -32,7 +32,7 @@ Images are regenerated with `python3 deploy/make_assets.py` (needs Pillow). The 
 ### Crawler behaviour
 `python3 deploy/visitors_report.py --crawlers [--days 30]` shows, per crawler (Googlebot, Bingbot, AI bots, link previews...):
 whether its identity is real (reverse + forward DNS), requests per day, which paths it fetches, status codes, whether it
-read `robots.txt` and whether it ignores it. Cloud Run keeps request logs 30 days, so run it at least monthly.
+read `robots.txt` and whether it ignores it. Request logs are kept 24 hours only (since 2026-12-28), so run it daily if you want a record, or read the break-in list on the public site, which is stored apart.
 
 ### Google Analytics (optional, public site only)
 Set `FLIGHTNOISE_GA_ID=G-XXXXXXXXXX` on the **public** service to enable it. It is off by default and never active on the
@@ -133,7 +133,7 @@ The legislation footnote and the private history page are still English only.
 `.env`, admin pages and similar), known scanner (named internet scanners, or browser-like agents from data-centre hosts),
 crawler / link preview, script, deploy check (our own smoke test), browser, you and scheduler. Use `--days`, `--service`
 (`flightnoise` for the private site), `--json`, and mark your own addresses with `--mine` or `FLIGHTNOISE_MY_IPS`.
-The groups are heuristics. Cloud Run keeps request logs for 30 days by default; the app also writes JSON security events
+The groups are heuristics. Request logs are kept 24 hours (set by `deploy/gcp_security_alerts.sh`); the app also writes JSON security events
 (`not_found`, `bad_method`, `scanner_probe`, `rate_limited`) that the alert policies watch.
 
 ## Search engines

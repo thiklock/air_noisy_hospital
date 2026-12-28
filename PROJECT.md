@@ -134,6 +134,8 @@ gaps over 150 s are capped) and an hour-by-hour strip. Open on desktop, collapse
   HSTS, no sniffing, no framing, generic error bodies.
 - JSON security logs (scanner probes, failed logins, lockouts, CSRF blocks, rate limits) go to
   Cloud Logging; alert policies email the owner.
+- Log retention: `_Default` bucket is 1 day (set 2026-12-28, by choice, to keep nothing longer than a day). Alerts still fire
+  on live events; the crawler/visitor reports only see the last 24 h. The break-in list is in Cloud Storage, not in logs.
 - Real client IP is the rightmost public entry of `X-Forwarded-For` (verified against Cloud Run logs).
 
 ## Run and test
