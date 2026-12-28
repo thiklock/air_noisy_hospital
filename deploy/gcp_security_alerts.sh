@@ -8,6 +8,9 @@ PROJECT="${GCP_PROJECT:-$(gcloud config get-value project 2>/dev/null)}"
 EMAIL="${ALERT_EMAIL:-$(gcloud config get-value account 2>/dev/null)}"
 SERVICE=flightnoise
 gcloud services enable monitoring.googleapis.com logging.googleapis.com --project "$PROJECT"
+# Keep request and security logs for 24 hours only (the minimum Cloud Logging allows). The break-in list on the
+# public site lives in Cloud Storage, so it survives; audit logs in _Required stay 400 days and cannot be changed.
+gcloud logging buckets update _Default --location=global --retention-days=1 --project "$PROJECT" >/dev/null
 
 BASE="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\""
 metric() {  # name, description, event filter
