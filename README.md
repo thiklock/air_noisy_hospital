@@ -154,3 +154,7 @@ database access. Until the first summary exists the page says so.
 placeholders as the FAQ, so it follows `config.toml`. Edit the text in `flightnoise/docspage.py` (both languages) when behaviour changes.
 `/documentacao/dbt` (`/en/docs/dbt`) is a sub-tab about the dbt modelling (medallion layers and star schema). Its explanations live in `flightnoise/dbtpage.py`; the model list and
 the star diagram come from the data platform's published summary (`dbt` block), so adding or changing a dbt model needs no edit here.
+
+## Home page designs
+The public home page has three looks (radar, paper, glass) that differ only in CSS (`flightnoise/designs.py`): one is picked at random on every load,
+and `/?design=1`, `2` or `3` pins one. Content, script and element ids are identical; the private service keeps the original look.
