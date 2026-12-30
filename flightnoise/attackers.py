@@ -184,10 +184,15 @@ MENU_CSS = ("#hm{position:relative;margin:0 0 .4rem}#hm summary{list-style:none;
 HOME_PATH = {"pt": "/", "en": "/en"}
 
 
-def menu_html(lang: str, current: str) -> str:
-    """Hamburger menu (a <details>, no script needed). current is 'home' or 'attackers'."""
+def menu_html(lang: str, current: str, attackers: bool = True, data: bool = False) -> str:
+    """Hamburger menu (a <details>, no script needed). current is 'home', 'attackers' or 'data'."""
+    from . import datapage                      # noqa: PLC0415 (datapage has no imports of its own, this just avoids a cycle risk)
     t, e = TEXT[lang], html.escape
-    items = [("home", HOME_PATH[lang], t["monitor"]), ("attackers", PATH[lang], t["link"])]
+    items = [("home", HOME_PATH[lang], t["monitor"])]
+    if data:
+        items.append(("data", datapage.PATH[lang], datapage.TEXT[lang]["link"]))
+    if attackers:
+        items.append(("attackers", PATH[lang], t["link"]))
     li = "".join(f'<li><a href="{h}"{" aria-current=page" if k == current else ""}>{e(n)}</a></li>' for k, h, n in items)
     return f'<nav id=hm><details><summary aria-label="{e(t["menu"])}" title="{e(t["menu"])}">&#9776;</summary><ul>{li}</ul></details></nav>'
 
@@ -205,7 +210,7 @@ def _when(iso: str) -> str:
         return "-"
 
 
-def page(items: list[dict], lang: str, nonce: str) -> str:
+def page(items: list[dict], lang: str, nonce: str, data: bool = False) -> str:
     t = TEXT[lang]
     e = html.escape
     rows = []
@@ -223,7 +228,7 @@ def page(items: list[dict], lang: str, nonce: str) -> str:
             'body{font:15px system-ui,sans-serif;margin:1rem auto;max-width:980px;padding:0 1rem;background:#0b1220;color:#e6edf7}'
             'a{color:#7dd3fc}table{border-collapse:collapse;width:100%}td,th{padding:.35rem .5rem;border-bottom:1px solid #8884;text-align:left;vertical-align:top}'
             'small{color:#9aa7ba}code{font-size:14px}.w{overflow-x:auto}' + MENU_CSS + '</style>'
-            + menu_html(lang, "attackers") +
+            + menu_html(lang, "attackers", True, data) +
             f'<p><a href="{"/" if lang == "pt" else "/en"}">&larr; {e(t["back"])}</a> &middot; '
             f'<a href="{PATH[other]}" hreflang="{"en" if lang == "pt" else "pt-BR"}" rel="nofollow">{"English" if lang == "pt" else "Português"}</a></p>'
             f'<h1 style="font-size:1.5em">{e(t["title"])}</h1><p style="color:#9aa7ba;max-width:760px">{e(t["lead"])}</p>'

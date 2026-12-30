@@ -142,3 +142,9 @@ HTML (so crawlers need no JavaScript) and `X-Robots-Tag: index, follow`. Every o
 `robots.txt`, and everything on the private site) carries `X-Robots-Tag: noindex, nofollow`. `/robots.txt` allows `/` and
 disallows `/mark`, `/history` and `/tick`; the private site's `robots.txt` disallows everything. To speed up discovery,
 add the site in Google Search Console and Bing Webmaster Tools and request indexing of the home page.
+
+## Data page
+`/dados` (`/en/data`) shows charts of flights per day and per hour, the most frequent airlines, and whether the noise model agrees with the people
+who marked a plane. It is drawn on the server as plain SVG from one small JSON summary (key `datasummary`) that the data platform
+(`local_tik_data_platform/gcp`, step `/publish`) writes into the stats bucket every 30 minutes. The public service only reads it and has no
+database access. Until the first summary exists the page says so.

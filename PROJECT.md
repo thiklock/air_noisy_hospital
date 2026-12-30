@@ -88,6 +88,7 @@ Dockerfile      python:3.12-slim, non-root, listens on $PORT
 | `GET /api` | live aircraft rows | same |
 | `GET /stats.json` | today's tally | same (read-only) |
 | `GET /agressores`, `/en/attackers` | list of break-in attempts (IP, DNS name, last attempt, count, kind); noindex | 404 |
+| `GET /dados`, `/en/data` | charts and tables drawn on the server as SVG from the data platform's published summary (stats key `datasummary`, aggregates only, cached 5 min); noindex; no script, no iframe | 404 |
 | `GET /tick` | refreshes data and tally, 204 | same, but does not write the tally |
 | `POST /mark` | 405 | saves a mark (needs `X-Mark: 1`; optional `X-Heard: 0`, `X-Icao`) |
 | `GET /history`, `/history.json` | 404 | marks table and summary |
