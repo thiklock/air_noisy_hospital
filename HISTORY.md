@@ -14,6 +14,7 @@ Companion docs: [PROJECT.md](PROJECT.md) (how it works now), README.md (usage).
 | 2026-12-09 | Heuristic noise model (class level at 300 m, distance, absorption) | no sensor data yet; marks are meant to calibrate it |
 | 2026-12-19 | Google Cloud Run instead of AWS Lambda | AWS account setup never completed; Cloud Run's free tier fits |
 | 2026-12-19 | Hard budget cutoff at R$100/month (billing unlink) | the service is public; protects against a surprise bill |
+| 2026-12-30 | Hard cutoff lowered to R$20/month | a second project (the serverless data platform) now shares the budget; R$20 is the user's monthly maximum |
 | 2026-12-19 | Two services: public read-only + private marking | public must stay open; marks need real protection |
 | 2026-12-19 | Public service gets no database permissions | a break-in there cannot read or write the marks |
 | 2026-12-19 | Daily stats in Cloud Storage, filled by a 1-minute scheduler job | the server scales to zero, so memory cannot hold the day |

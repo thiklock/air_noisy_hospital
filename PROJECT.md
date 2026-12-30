@@ -14,7 +14,7 @@ dependencies in the app). Runs locally, in Docker, on Google Cloud Run, or on AW
 ## Status (2026-12-19)
 - Public read-only site and private marking site both live on Google Cloud Run.
 - Public site also served from a custom subdomain with a Google-managed HTTPS certificate.
-- Budget hard cutoff at R$100/month, early warning at R$5, security alert emails active.
+- Budget hard cutoff at R$20/month (was R$100 until 2026-12-30), early warning at R$5, security alert emails active.
 - Code is on GitHub; pushes to `main` deploy automatically through GitHub Actions.
 
 ## Architecture
@@ -56,7 +56,7 @@ roles** (only write access to one stats bucket), so a break-in there cannot read
 | Cloud Storage bucket | one JSON object per day: `flightnoise/stats-YYYY-MM-DD.json` | compare-and-swap writes |
 | Cloud Scheduler `flightnoise-tick` | `GET /tick` on the public service every minute | keeps the day's tally going when nobody watches |
 | Secret Manager | `flightnoise-password` (app password) | read by the private service |
-| Budget + Pub/Sub + function `budget-cutoff` | unlinks billing at R$100/month | unlink path untested for real |
+| Budget + Pub/Sub + function `budget-cutoff` | unlinks billing at R$20/month | unlink path untested for real |
 | Log-based metrics + alert policies | attacks, lockouts, public flood | emails the owner |
 | Domain mapping | custom subdomain -> public service | free Cloud Run domain mapping, managed cert |
 

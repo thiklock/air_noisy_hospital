@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hard spending cap: when the project's spend reaches the budget, billing is UNLINKED from the project,
 # which stops every paid service in it. Budget -> Pub/Sub topic -> Cloud Function -> Cloud Billing API.
-# Usage: GCP_PROJECT=my-project LIMIT_BRL=100 ./deploy/gcp_budget_cutoff.sh
+# Usage: GCP_PROJECT=my-project LIMIT_BRL=20 ./deploy/gcp_budget_cutoff.sh
 # To re-enable after a cutoff: link the billing account again in the console (Billing -> Account management).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 PROJECT="${GCP_PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
 [ -n "$PROJECT" ] || { echo "Set GCP_PROJECT"; exit 1; }
 REGION="${REGION:-us-central1}"
-LIMIT="${LIMIT_BRL:-100}"
+LIMIT="${LIMIT_BRL:-20}"
 BUDGET_NAME="cutoff R\$$LIMIT/month ($PROJECT)"
 TOPIC=billing-alerts
 SA_NAME=budget-cutoff-sa
