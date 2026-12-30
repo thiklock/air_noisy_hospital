@@ -88,6 +88,7 @@ Dockerfile      python:3.12-slim, non-root, listens on $PORT
 | `GET /api` | live aircraft rows | same |
 | `GET /stats.json` | today's tally | same (read-only) |
 | `GET /agressores`, `/en/attackers` | list of break-in attempts (IP, DNS name, last attempt, count, kind); noindex | 404 |
+| `GET /dados`, `/en/data` | read-only Looker Studio report in an iframe (summary tables of the data platform); only when `DATA_REPORT_URL` is set; noindex; the only page whose CSP allows `frame-src https://lookerstudio.google.com` | 404 |
 | `GET /tick` | refreshes data and tally, 204 | same, but does not write the tally |
 | `POST /mark` | 405 | saves a mark (needs `X-Mark: 1`; optional `X-Heard: 0`, `X-Icao`) |
 | `GET /history`, `/history.json` | 404 | marks table and summary |
