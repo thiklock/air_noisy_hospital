@@ -28,7 +28,7 @@ class Texts(unittest.TestCase):
     def test_no_placeholder_is_left_unfilled_in_any_page(self):
         for public in (True, False):
             app = App(self.cfg, True, None, None, public=public, ga_id="")
-            for path in ("/", "/en"):
+            for path in ("/", "/en", "/documentacao", "/en/docs"):
                 page = app.respond("GET", path, {}, "1.1.1.1")[2].decode()
                 visible = re.sub(r"<script.*?</script>", "", page, flags=re.S)
                 self.assertNotRegex(visible, r"\{(aud|lo|hi|radius|dradius)\}", (public, path))

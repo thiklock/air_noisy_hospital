@@ -87,6 +87,7 @@ Dockerfile      python:3.12-slim, non-root, listens on $PORT
 | `GET /` | dashboard (no mark buttons) | dashboard + "I hear it" / "I can't hear it" |
 | `GET /api` | live aircraft rows | same |
 | `GET /stats.json` | today's tally | same (read-only) |
+| `GET /documentacao`, `/en/docs` | documentation: the project, the monitor, the marks, the data, limits, privacy; numbers filled from the config; noindex | 404 |
 | `GET /agressores`, `/en/attackers` | list of break-in attempts (IP, DNS name, last attempt, count, kind); noindex | 404 |
 | `GET /dados`, `/en/data` | charts and tables drawn on the server as SVG from the data platform's published summary (stats key `datasummary`, aggregates only, cached 5 min); noindex; no script, no iframe | 404 |
 | `GET /tick` | refreshes data and tally, 204 | same, but does not write the tally |
@@ -176,7 +177,7 @@ Whenever you change a setting, a threshold or a rule, the visible text must chan
    `PAGE` in `cli.py`, `README.md` and this file. Update every place, in both languages (pt-BR numbers use a decimal comma).
 2. Numbers in texts come from config placeholders (`{aud} {lo} {hi} {radius} {dradius}`), never typed by hand. A new setting
    that users can see gets a placeholder in `glossary._lim` and `glossary.bundle`.
-3. Check the five places users read: page intro, meta description (<= 160 chars), glossary tooltips, FAQ, dashboard labels.
+3. Check the six places users read: page intro, meta description (<= 160 chars), glossary tooltips, FAQ, dashboard labels, and the documentation page (`docspage.py`).
 4. `tests/test_texts.py` fails if a configured number is not mentioned in the texts or a placeholder is left unfilled; add the
    new setting there.
 5. Look at the page in the browser (`/` and `/en`) before opening the PR.

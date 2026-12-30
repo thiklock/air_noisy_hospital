@@ -148,3 +148,7 @@ add the site in Google Search Console and Bing Webmaster Tools and request index
 who marked a plane. It is drawn on the server as plain SVG from one small JSON summary (key `datasummary`) that the data platform
 (`local_tik_data_platform/gcp`, step `/publish`) writes into the stats bucket every 30 minutes. The public service only reads it and has no
 database access. Until the first summary exists the page says so.
+
+## Documentation page
+`/documentacao` (`/en/docs`) explains the project, the monitor, the marks, the data, the limits and privacy. Its thresholds and radii come from the same
+placeholders as the FAQ, so it follows `config.toml`. Edit the text in `flightnoise/docspage.py` (both languages) when behaviour changes.

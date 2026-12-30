@@ -17,7 +17,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import attackers as attmod, cli, datapage, glossary, seo, stats as statsmod
+from . import attackers as attmod, cli, datapage, docspage, glossary, seo, stats as statsmod
 
 USER = "flight"
 MIN_PASSWORD = 16
@@ -172,7 +172,11 @@ class App:
 
     @property
     def _menu_on(self):
-        return bool(self.public and (self.ledger or self.data_on))
+        return self.public                      # the public site always has the documentation entry
+
+    def _menu_show(self):
+        """Optional menu entries this instance really serves (a link must never lead to a 404)."""
+        return tuple(k for k, on in (("docs", self.public), ("data", self.data_on), ("attackers", bool(self.ledger))) if on)
 
     def note_attack(self, ip, kind):
         if self.ledger:
@@ -295,7 +299,7 @@ class App:
                 .replace("__ARTICLE__", glossary.article_html(self.cfg, lang) if self.public else "") \
                 .replace("__LANG__", "pt-BR" if lang == "pt" else "en") \
                 .replace("__MENU_CSS__", attmod.MENU_CSS if self._menu_on else "") \
-                .replace("__MENU__", attmod.menu_html(lang, "home", bool(self.ledger), self.data_on) if self._menu_on else "") \
+                .replace("__MENU__", attmod.menu_html(lang, "home", self._menu_show()) if self._menu_on else "") \
                 .replace("__ATTACKERS__", attmod.link_html(lang) if self.public and self.ledger else "") \
                 .replace("__TITLE__", html.escape(texts["title"], quote=True)) \
                 .replace("__DESC__", html.escape(texts["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
@@ -307,12 +311,19 @@ class App:
         if method == "GET" and self.data_on and path in datapage.PATH.values():
             nonce = secrets.token_urlsafe(16)
             lang = "en" if path == datapage.PATH["en"] else "pt"
-            menu = attmod.menu_html(lang, "data", bool(self.ledger), True)
+            menu = attmod.menu_html(lang, "data", self._menu_show())
             return self._r(200, datapage.page(self._data_summary(now), lang, nonce, attmod.MENU_CSS, menu), "text/html; charset=utf-8", nonce=nonce)
+        if method == "GET" and self.public and path in docspage.PATH.values():
+            nonce = secrets.token_urlsafe(16)
+            lang = "en" if path == docspage.PATH["en"] else "pt"
+            links = {"home": attmod.HOME_PATH[lang], **({"data": datapage.PATH[lang]} if self.data_on else {}),
+                     **({"attackers": attmod.PATH[lang]} if self.ledger else {})}
+            menu = attmod.menu_html(lang, "docs", self._menu_show())
+            return self._r(200, docspage.page(self.cfg, lang, nonce, attmod.MENU_CSS, menu, links), "text/html; charset=utf-8", nonce=nonce)
         if method == "GET" and self.public and self.ledger and path in (attmod.PATH["pt"], attmod.PATH["en"]):
             nonce = secrets.token_urlsafe(16)
             lang = "en" if path == attmod.PATH["en"] else "pt"
-            return self._r(200, attmod.page(self.ledger.listing(), lang, nonce, self.data_on), "text/html; charset=utf-8", nonce=nonce)
+            return self._r(200, attmod.page(self.ledger.listing(), lang, nonce, tuple(k for k in self._menu_show() if k != "attackers")), "text/html; charset=utf-8", nonce=nonce)
         if method == "GET" and path == "/robots.txt":
             body = ("User-agent: *\nAllow: /\nDisallow: /mark\nDisallow: /history\nDisallow: /tick\n" if self.public
                     else "User-agent: *\nDisallow: /\n")
