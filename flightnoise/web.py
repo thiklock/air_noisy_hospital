@@ -154,14 +154,25 @@ class App:
         self.stats, self.stats_write, self._last_rec, self._stats_cache = stats, stats_write, 0.0, (0.0, None)
         self.throttle, self.clock = throttle or Throttle(), clock
         self.ledger = attmod.Ledger(stats, clock) if stats and stats_write else None   # who tried to break in
-        self.data_url = datapage.clean_url(os.environ.get("DATA_REPORT_URL")) if public else None   # embedded read-only report
+        self.data_on = bool(public and stats)                 # the data page only needs the public stats store (read-only)
+        self._data_cache = (0.0, None)
         self.t0 = clock()
         self._cache = (0.0, None)
         self._seen_ok: dict[str, float] = {}
 
+    def _data_summary(self, now):
+        """The data platform's published summary, cached for 5 minutes; a failure just shows the empty state."""
+        if now - self._data_cache[0] > 300:
+            try:
+                self._data_cache = (now, self.stats.read("datasummary"))
+            except Exception as e:      # noqa: BLE001  the page must never break a request
+                log("WARNING", "data_summary_failed", error=type(e).__name__)
+                self._data_cache = (now, None)
+        return self._data_cache[1]
+
     @property
     def _menu_on(self):
-        return bool(self.public and (self.ledger or self.data_url))
+        return bool(self.public and (self.ledger or self.data_on))
 
     def note_attack(self, ip, kind):
         if self.ledger:
@@ -216,14 +227,12 @@ class App:
         return self._stats_cache[1]
 
     @staticmethod
-    def _r(status, body, ctype="application/json", extra=None, nonce=None, ga=False, frame=False):
+    def _r(status, body, ctype="application/json", extra=None, nonce=None, ga=False):
         csp = ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
                "img-src 'self' data: https://tile.openstreetmap.org https://t.plnspttrs.net; "
                "connect-src 'self' https://api.planespotters.net; style-src-attr 'unsafe-inline'")
         if nonce:
             csp += f"; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'"
-        if frame:   # only the data page may embed one thing: the Looker Studio report
-            csp += f"; frame-src {datapage.FRAME_HOST}"
         if ga:   # Google Analytics, only when configured and only on the public home page (loaded after consent)
             csp = (csp.replace("img-src 'self' data:", "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com")
                    .replace("connect-src 'self'", "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com")
@@ -286,7 +295,7 @@ class App:
                 .replace("__ARTICLE__", glossary.article_html(self.cfg, lang) if self.public else "") \
                 .replace("__LANG__", "pt-BR" if lang == "pt" else "en") \
                 .replace("__MENU_CSS__", attmod.MENU_CSS if self._menu_on else "") \
-                .replace("__MENU__", attmod.menu_html(lang, "home", bool(self.ledger), bool(self.data_url)) if self._menu_on else "") \
+                .replace("__MENU__", attmod.menu_html(lang, "home", bool(self.ledger), self.data_on) if self._menu_on else "") \
                 .replace("__ATTACKERS__", attmod.link_html(lang) if self.public and self.ledger else "") \
                 .replace("__TITLE__", html.escape(texts["title"], quote=True)) \
                 .replace("__DESC__", html.escape(texts["intro"], quote=True)).replace("__HOME__", json.dumps(home)).replace("__I18N__", glossary.bundle(self.cfg)).replace("<style>", f'<style nonce="{nonce}">') \
@@ -295,15 +304,15 @@ class App:
                 page = re.sub(r"<div id=marks>.*?</div>\s*</div>", "", page, flags=re.S)
             return self._r(200, page, "text/html; charset=utf-8", nonce=nonce, ga=bool(self.ga_id),
                            extra={"X-Robots-Tag": "index, follow, max-image-preview:large"} if self.public else None)
-        if method == "GET" and self.data_url and path in datapage.PATH.values():
+        if method == "GET" and self.data_on and path in datapage.PATH.values():
             nonce = secrets.token_urlsafe(16)
             lang = "en" if path == datapage.PATH["en"] else "pt"
             menu = attmod.menu_html(lang, "data", bool(self.ledger), True)
-            return self._r(200, datapage.page(self.data_url, lang, nonce, attmod.MENU_CSS, menu), "text/html; charset=utf-8", nonce=nonce, frame=True)
+            return self._r(200, datapage.page(self._data_summary(now), lang, nonce, attmod.MENU_CSS, menu), "text/html; charset=utf-8", nonce=nonce)
         if method == "GET" and self.public and self.ledger and path in (attmod.PATH["pt"], attmod.PATH["en"]):
             nonce = secrets.token_urlsafe(16)
             lang = "en" if path == attmod.PATH["en"] else "pt"
-            return self._r(200, attmod.page(self.ledger.listing(), lang, nonce, bool(self.data_url)), "text/html; charset=utf-8", nonce=nonce)
+            return self._r(200, attmod.page(self.ledger.listing(), lang, nonce, self.data_on), "text/html; charset=utf-8", nonce=nonce)
         if method == "GET" and path == "/robots.txt":
             body = ("User-agent: *\nAllow: /\nDisallow: /mark\nDisallow: /history\nDisallow: /tick\n" if self.public
                     else "User-agent: *\nDisallow: /\n")

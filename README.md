@@ -143,7 +143,8 @@ HTML (so crawlers need no JavaScript) and `X-Robots-Tag: index, follow`. Every o
 disallows `/mark`, `/history` and `/tick`; the private site's `robots.txt` disallows everything. To speed up discovery,
 add the site in Google Search Console and Bing Webmaster Tools and request indexing of the home page.
 
-## Data page (optional)
-Set `DATA_REPORT_URL=https://lookerstudio.google.com/embed/reporting/<id>/page/<page>` on the **public** service to add a `/dados` (`/en/data`) page
-with that read-only report, linked from the menu. Any other address is ignored. The report is built from the summary tables of the data platform
-(`local_tik_data_platform/gcp`) and shared as "anyone with the link can view".
+## Data page
+`/dados` (`/en/data`) shows charts of flights per day and per hour, the most frequent airlines, and whether the noise model agrees with the people
+who marked a plane. It is drawn on the server as plain SVG from one small JSON summary (key `datasummary`) that the data platform
+(`local_tik_data_platform/gcp`, step `/publish`) writes into the stats bucket every 30 minutes. The public service only reads it and has no
+database access. Until the first summary exists the page says so.
