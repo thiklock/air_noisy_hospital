@@ -1,0 +1,335 @@
+{
+ "models": [
+  {
+   "columns": 1,
+   "depends_on": [
+    "stg_aircraft_snapshots"
+   ],
+   "description": "Every aircraft seen, with its latest known type and class (type 1, no history).",
+   "description_pt": "Todas as aeronaves vistas, com o tipo e a classe mais recentes (tipo 1, sem histórico).",
+   "grain": "one aircraft (ICAO address)",
+   "grain_pt": "uma aeronave (endereço ICAO)",
+   "kind": "dimension",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "dim_aircraft",
+   "tests": 2
+  },
+  {
+   "columns": 1,
+   "depends_on": [
+    "stg_aircraft_snapshots",
+    "stg_marks"
+   ],
+   "description": "Every airline seen, plus a row for aircraft without a known airline.",
+   "description_pt": "Todas as companhias vistas, mais uma linha para aeronaves sem companhia conhecida.",
+   "grain": "one airline",
+   "grain_pt": "uma companhia",
+   "kind": "dimension",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "dim_airline",
+   "tests": 2
+  },
+  {
+   "columns": 1,
+   "depends_on": [],
+   "description": "Calendar dimension in Brasília time, one row per day.",
+   "description_pt": "Dimensão de calendário no horário de Brasília, uma linha por dia.",
+   "grain": "one calendar day",
+   "grain_pt": "um dia do calendário",
+   "kind": "dimension",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "dim_date",
+   "tests": 2
+  },
+  {
+   "columns": 1,
+   "depends_on": [],
+   "description": "Hour of the day (0-23) in Brasília time, with a day period.",
+   "description_pt": "Hora do dia (0 a 23) no horário de Brasília, com o período do dia.",
+   "grain": "one hour of the day",
+   "grain_pt": "uma hora do dia",
+   "kind": "dimension",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "dim_hour",
+   "tests": 2
+  },
+  {
+   "columns": 1,
+   "depends_on": [],
+   "description": "How loud a pass is rated (quiet, noticeable, loud) and the thresholds behind each rating.",
+   "description_pt": "Como a passagem é classificada (silencioso, perceptível, alto) e os limites de cada classe.",
+   "grain": "one severity level",
+   "grain_pt": "um nível de gravidade",
+   "kind": "dimension",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "dim_severity",
+   "tests": 2
+  },
+  {
+   "columns": 5,
+   "depends_on": [
+    "int_passes"
+   ],
+   "description": "Transaction fact at the finest grain. Every reading of every tracked aircraft, with its noise estimate.",
+   "description_pt": "Fato transacional no menor grão. Cada leitura de cada aeronave acompanhada, com a estimativa de ruído.",
+   "grain": "one aircraft in one snapshot",
+   "grain_pt": "uma aeronave em uma leitura",
+   "kind": "fact",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "fct_aircraft_readings",
+   "tests": 6
+  },
+  {
+   "columns": 7,
+   "depends_on": [
+    "fct_aircraft_readings"
+   ],
+   "description": "Accumulating fact. One row per aircraft visit near the hospital, built from the readings; it is the basis for the daily, hourly and airline marts.",
+   "description_pt": "Fato acumulativo. Uma linha por visita de aeronave perto do hospital, montada a partir das leituras; é a base dos resumos por dia, hora e companhia.",
+   "grain": "one aircraft visit (pass)",
+   "grain_pt": "uma visita de aeronave (passagem)",
+   "kind": "fact",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "fct_flight_passes",
+   "tests": 8
+  },
+  {
+   "columns": 6,
+   "depends_on": [
+    "fct_flight_passes",
+    "stg_marks"
+   ],
+   "description": "Transaction fact. Every button press, matched to the pass it was about, with the verdict of the noise model. Free-text notes are excluded.",
+   "description_pt": "Fato transacional. Cada marcação, ligada à passagem a que se refere, com o veredito do modelo de ruído. As notas em texto livre ficam de fora.",
+   "grain": "one button press",
+   "grain_pt": "uma marcação",
+   "kind": "fact",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "fct_marks",
+   "tests": 7
+  },
+  {
+   "columns": 1,
+   "depends_on": [
+    "stg_aircraft_snapshots"
+   ],
+   "description": "Sessionisation. Consecutive readings of one aircraft with no gap longer than the pass gap belong to one pass; each reading gets a pass_id.",
+   "description_pt": "Agrupamento em passagens. Leituras seguidas de uma aeronave, sem intervalo maior que o limite, formam uma passagem; cada leitura recebe um pass_id.",
+   "grain": "one aircraft in one snapshot",
+   "grain_pt": "uma aeronave em uma leitura",
+   "kind": "intermediate",
+   "layer": "silver",
+   "materialized": "table",
+   "name": "int_passes",
+   "tests": 1
+  },
+  {
+   "columns": 1,
+   "depends_on": [
+    "dim_airline",
+    "fct_flight_passes"
+   ],
+   "description": "Flights and noise per airline.",
+   "description_pt": "Voos e ruído por companhia.",
+   "grain": "one airline",
+   "grain_pt": "uma companhia",
+   "kind": "mart",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "mart_airline_noise",
+   "tests": 2
+  },
+  {
+   "columns": 1,
+   "depends_on": [
+    "dim_date",
+    "fct_flight_passes"
+   ],
+   "description": "Flights, disturbing flights and minutes disturbed per day.",
+   "description_pt": "Voos, voos incômodos e minutos incomodados por dia.",
+   "grain": "one calendar day",
+   "grain_pt": "um dia do calendário",
+   "kind": "mart",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "mart_daily_summary",
+   "tests": 2
+  },
+  {
+   "columns": 1,
+   "depends_on": [
+    "dim_hour",
+    "fct_flight_passes"
+   ],
+   "description": "Flights and noise per hour of the day.",
+   "description_pt": "Voos e ruído por hora do dia.",
+   "grain": "one hour of the day",
+   "grain_pt": "uma hora do dia",
+   "kind": "mart",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "mart_hourly_noise",
+   "tests": 2
+  },
+  {
+   "columns": 0,
+   "depends_on": [
+    "fct_marks"
+   ],
+   "description": "Does the noise model agree with what the listener heard? One row per answer (heard, could not hear).",
+   "description_pt": "O modelo de ruído concorda com o que quem ouviu disse? Uma linha por resposta (ouviu, não ouviu).",
+   "grain": "one listener answer",
+   "grain_pt": "uma resposta de quem ouviu",
+   "kind": "mart",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "mart_model_calibration",
+   "tests": 0
+  },
+  {
+   "columns": 0,
+   "depends_on": [
+    "stg_loaded_files"
+   ],
+   "description": "Snapshots and aircraft rows loaded per hour, for monitoring the pipeline itself.",
+   "description_pt": "Leituras e linhas carregadas por hora, para acompanhar o próprio pipeline.",
+   "grain": "one hour",
+   "grain_pt": "uma hora",
+   "kind": "mart",
+   "layer": "gold",
+   "materialized": "table",
+   "name": "mart_pipeline_health",
+   "tests": 0
+  },
+  {
+   "columns": 2,
+   "depends_on": [
+    "aircraft_snapshots"
+   ],
+   "description": "Aircraft readings, typed and de-duplicated (one row per aircraft per snapshot). Rows without an ICAO address are dropped.",
+   "description_pt": "Leituras de aeronaves tipadas e sem duplicatas (uma linha por aeronave por leitura). Linhas sem endereço ICAO são descartadas.",
+   "grain": "one aircraft in one snapshot",
+   "grain_pt": "uma aeronave em uma leitura",
+   "kind": "staging",
+   "layer": "silver",
+   "materialized": "view",
+   "name": "stg_aircraft_snapshots",
+   "tests": 2
+  },
+  {
+   "columns": 0,
+   "depends_on": [
+    "loaded_files"
+   ],
+   "description": "Ledger of Parquet files loaded into bronze, used for pipeline health.",
+   "description_pt": "Registro dos arquivos Parquet carregados no bronze, usado para a saúde do pipeline.",
+   "grain": "one loaded Parquet file",
+   "grain_pt": "um arquivo Parquet carregado",
+   "kind": "staging",
+   "layer": "silver",
+   "materialized": "view",
+   "name": "stg_loaded_files",
+   "tests": 0
+  },
+  {
+   "columns": 1,
+   "depends_on": [
+    "marks"
+   ],
+   "description": "Button presses with a valid timestamp. Free-text notes stay in this layer and never reach gold.",
+   "description_pt": "Marcações com data válida. As notas em texto livre ficam nesta camada e nunca chegam ao ouro.",
+   "grain": "one button press",
+   "grain_pt": "uma marcação",
+   "kind": "staging",
+   "layer": "silver",
+   "materialized": "view",
+   "name": "stg_marks",
+   "tests": 2
+  }
+ ],
+ "relationships": [
+  {
+   "column": "aircraft_key",
+   "from": "fct_aircraft_readings",
+   "to": "dim_aircraft"
+  },
+  {
+   "column": "airline_key",
+   "from": "fct_aircraft_readings",
+   "to": "dim_airline"
+  },
+  {
+   "column": "date_key",
+   "from": "fct_aircraft_readings",
+   "to": "dim_date"
+  },
+  {
+   "column": "hour_key",
+   "from": "fct_aircraft_readings",
+   "to": "dim_hour"
+  },
+  {
+   "column": "aircraft_key",
+   "from": "fct_flight_passes",
+   "to": "dim_aircraft"
+  },
+  {
+   "column": "airline_key",
+   "from": "fct_flight_passes",
+   "to": "dim_airline"
+  },
+  {
+   "column": "date_key",
+   "from": "fct_flight_passes",
+   "to": "dim_date"
+  },
+  {
+   "column": "hour_key",
+   "from": "fct_flight_passes",
+   "to": "dim_hour"
+  },
+  {
+   "column": "severity_key",
+   "from": "fct_flight_passes",
+   "to": "dim_severity"
+  },
+  {
+   "column": "airline_key",
+   "from": "fct_marks",
+   "to": "dim_airline"
+  },
+  {
+   "column": "date_key",
+   "from": "fct_marks",
+   "to": "dim_date"
+  },
+  {
+   "column": "hour_key",
+   "from": "fct_marks",
+   "to": "dim_hour"
+  }
+ ],
+ "sources": [
+  {
+   "description": "One row per aircraft per snapshot with its position and noise estimate.",
+   "name": "aircraft_snapshots"
+  },
+  {
+   "description": "Bookkeeping, one row per Parquet file loaded.",
+   "name": "loaded_files"
+  },
+  {
+   "description": "Every press of the \"I hear it\" / \"I can't hear it\" buttons.",
+   "name": "marks"
+  }
+ ],
+ "tests_total": 44
+}

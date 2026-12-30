@@ -130,6 +130,13 @@ DOC = {
 }
 
 
+def subnav(lang: str, current: str) -> str:
+    """The sub-tabs of the documentation: overview and dbt modelling."""
+    from . import dbtpage                         # noqa: PLC0415 (dbtpage does not import this module)
+    items = [("docs", PATH[lang], {"pt": "Visão geral", "en": "Overview"}[lang]), ("dbt", dbtpage.PATH[lang], dbtpage.TEXT[lang]["tab_dbt"])]
+    return ('<nav class=tabs>' + "".join(f'<a href="{h}"{" aria-current=page" if k == current else ""}>{html.escape(n)}</a>' for k, h, n in items) + "</nav>")
+
+
 def page(cfg: dict, lang: str, nonce: str, menu_css: str, menu: str, links: dict) -> str:
     """links: {key: href} of the sibling pages in this language, for the "see also" list."""
     e = html.escape
@@ -154,9 +161,9 @@ def page(cfg: dict, lang: str, nonce: str, menu_css: str, menu: str, links: dict
             f'<title>{e(title)}</title><style nonce="{nonce}">'
             'body{font:15px/1.55 system-ui,sans-serif;margin:1rem auto;max-width:760px;padding:0 1rem;background:#0b1220;color:#e6edf7}'
             'a{color:#7dd3fc}small{color:#9aa7ba}h2{font-size:1.2em;margin:1.8rem 0 .3rem}nav.toc ul{padding-left:1.1rem}li{margin:.25rem 0}'
-            + menu_css + '</style>' + menu +
+            + '.tabs{margin:.8rem 0}.tabs a{display:inline-block;padding:.3rem .8rem;border:1px solid #8886;border-radius:8px;margin-right:.4rem;text-decoration:none}.tabs a[aria-current]{background:#1b2a44}' + menu_css + '</style>' + menu +
             f'<p><a href="{"/" if lang == "pt" else "/en"}">&larr; {e(names["home"][lang])}</a> &middot; '
-            f'<a href="{PATH[other]}" hreflang="{"en" if lang == "pt" else "pt-BR"}" rel="nofollow">{"English" if lang == "pt" else "Português"}</a></p>'
-            f'<h1 style="font-size:1.5em">{e(title)}</h1><p style="color:#9aa7ba">{e(lead)}</p>'
+            f'<a href="{PATH[other]}" hreflang="{"en" if lang == "pt" else "pt-BR"}" rel="nofollow">{"English" if lang == "pt" else "Português"}</a></p>' +
+            subnav(lang, "docs") + f'<h1 style="font-size:1.5em">{e(title)}</h1><p style="color:#9aa7ba">{e(lead)}</p>'
             f'<nav class=toc><ul>{toc}</ul></nav>' + "".join(out) +
             f'<h2>{e(see)}</h2><ul>{alsol}</ul>')
