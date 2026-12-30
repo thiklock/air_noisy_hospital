@@ -152,3 +152,5 @@ database access. Until the first summary exists the page says so.
 ## Documentation page
 `/documentacao` (`/en/docs`) explains the project, the monitor, the marks, the data, the limits and privacy. Its thresholds and radii come from the same
 placeholders as the FAQ, so it follows `config.toml`. Edit the text in `flightnoise/docspage.py` (both languages) when behaviour changes.
+`/documentacao/dbt` (`/en/docs/dbt`) is a sub-tab about the dbt modelling (medallion layers and star schema). Its explanations live in `flightnoise/dbtpage.py`; the model list and
+the star diagram come from the data platform's published summary (`dbt` block), so adding or changing a dbt model needs no edit here.

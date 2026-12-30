@@ -17,7 +17,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import attackers as attmod, cli, datapage, docspage, glossary, seo, stats as statsmod
+from . import attackers as attmod, cli, datapage, dbtpage, docspage, glossary, seo, stats as statsmod
 
 USER = "flight"
 MIN_PASSWORD = 16
@@ -313,6 +313,13 @@ class App:
             lang = "en" if path == datapage.PATH["en"] else "pt"
             menu = attmod.menu_html(lang, "data", self._menu_show())
             return self._r(200, datapage.page(self._data_summary(now), lang, nonce, attmod.MENU_CSS, menu), "text/html; charset=utf-8", nonce=nonce)
+        if method == "GET" and self.public and path in dbtpage.PATH.values():
+            nonce = secrets.token_urlsafe(16)
+            lang = "en" if path == dbtpage.PATH["en"] else "pt"
+            menu = attmod.menu_html(lang, "docs", self._menu_show())
+            summary = self._data_summary(now) if self.data_on else None
+            return self._r(200, dbtpage.page(summary, lang, nonce, attmod.MENU_CSS, menu, docspage.subnav(lang, "dbt"), docspage.PATH[lang]),
+                           "text/html; charset=utf-8", nonce=nonce)
         if method == "GET" and self.public and path in docspage.PATH.values():
             nonce = secrets.token_urlsafe(16)
             lang = "en" if path == docspage.PATH["en"] else "pt"

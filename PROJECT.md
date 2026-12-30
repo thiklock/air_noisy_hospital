@@ -88,6 +88,7 @@ Dockerfile      python:3.12-slim, non-root, listens on $PORT
 | `GET /api` | live aircraft rows | same |
 | `GET /stats.json` | today's tally | same (read-only) |
 | `GET /documentacao`, `/en/docs` | documentation: the project, the monitor, the marks, the data, limits, privacy; numbers filled from the config; noindex | 404 |
+| `GET /documentacao/dbt`, `/en/docs/dbt` | sub-tab of the documentation: medallion layers + star schema; the model list, grains, lineage, foreign keys and test counts are read from the data summary's `dbt` block (dbt's own manifest), so they cannot drift | 404 |
 | `GET /agressores`, `/en/attackers` | list of break-in attempts (IP, DNS name, last attempt, count, kind); noindex | 404 |
 | `GET /dados`, `/en/data` | charts and tables drawn on the server as SVG from the data platform's published summary (stats key `datasummary`, aggregates only, cached 5 min); noindex; no script, no iframe | 404 |
 | `GET /tick` | refreshes data and tally, 204 | same, but does not write the tally |
