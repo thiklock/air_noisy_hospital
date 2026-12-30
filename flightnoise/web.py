@@ -17,7 +17,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import attackers as attmod, cli, datapage, dbtpage, docspage, glossary, seo, stats as statsmod
+from . import attackers as attmod, cli, datapage, dbtpage, designs, docspage, glossary, seo, stats as statsmod
 
 USER = "flight"
 MIN_PASSWORD = 16
@@ -252,7 +252,7 @@ class App:
 
     def respond(self, method: str, path: str, headers: dict, peer: str | None = None) -> tuple[int, dict, bytes]:
         """headers must have lower-case keys. peer is the TCP peer address."""
-        now, path = self.clock(), path.split("?")[0]
+        now, query, path = self.clock(), path.partition("?")[2], path.split("?")[0]
         ip = client_ip(headers, peer)
         ctx = dict(ip=ip, method=method, path=path, ua=headers.get("user-agent", ""),
                    xff=headers.get("x-forwarded-for", ""))
@@ -295,7 +295,9 @@ class App:
             lang = "en" if path == "/en" else "pt"
             home = {**self.cfg["home"], "map": self.cfg["ui"]["map"], "readonly": self.public, "ga": self.ga_id, "lang": lang}
             texts = glossary.seo(self.cfg, lang)
-            page = cli.PAGE.replace("__HEAD__", seo.head(self.cfg, lang, self.base, self.public, seo.today_utc(now))) \
+            d = designs.pick(query) if self.public else 0           # random look on each load of the public page
+            page = cli.PAGE.replace("__D__", str(d)).replace("__DESIGN__", designs.css(d)).replace("__SWITCH__", designs.switcher(d)) \
+                .replace("__HEAD__", seo.head(self.cfg, lang, self.base, self.public, seo.today_utc(now))) \
                 .replace("__ARTICLE__", glossary.article_html(self.cfg, lang) if self.public else "") \
                 .replace("__LANG__", "pt-BR" if lang == "pt" else "en") \
                 .replace("__MENU_CSS__", attmod.MENU_CSS if self._menu_on else "") \

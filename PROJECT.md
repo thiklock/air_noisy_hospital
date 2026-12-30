@@ -84,7 +84,7 @@ Dockerfile      python:3.12-slim, non-root, listens on $PORT
 
 | Route | Public service | Private service |
 |---|---|---|
-| `GET /` | dashboard (no mark buttons) | dashboard + "I hear it" / "I can't hear it" |
+| `GET /` | dashboard (no mark buttons); one of 3 visual designs picked at random per load, `?design=1\|2\|3` pins one | dashboard + "I hear it" / "I can't hear it" (always the original look) |
 | `GET /api` | live aircraft rows | same |
 | `GET /stats.json` | today's tally | same (read-only) |
 | `GET /documentacao`, `/en/docs` | documentation: the project, the monitor, the marks, the data, limits, privacy; numbers filled from the config; noindex | 404 |
@@ -178,7 +178,7 @@ Whenever you change a setting, a threshold or a rule, the visible text must chan
    `PAGE` in `cli.py`, `README.md` and this file. Update every place, in both languages (pt-BR numbers use a decimal comma).
 2. Numbers in texts come from config placeholders (`{aud} {lo} {hi} {radius} {dradius}`), never typed by hand. A new setting
    that users can see gets a placeholder in `glossary._lim` and `glossary.bundle`.
-3. Check the six places users read: page intro, meta description (<= 160 chars), glossary tooltips, FAQ, dashboard labels, and the documentation page (`docspage.py`).
+3. A new visible element on the home page must look right in all three designs (`flightnoise/designs.py`; compare with `/?design=1`, `2`, `3`). Check the six places users read: page intro, meta description (<= 160 chars), glossary tooltips, FAQ, dashboard labels, and the documentation page (`docspage.py`).
 4. `tests/test_texts.py` fails if a configured number is not mentioned in the texts or a placeholder is left unfilled; add the
    new setting there.
 5. Look at the page in the browser (`/` and `/en`) before opening the PR.
